@@ -1,0 +1,41 @@
+package com.varnernet.gerb4j;
+
+import java.awt.geom.Point2D;
+
+public class GerberContext {
+    Object format;
+    Object unit;
+
+    Point2D currentPoint;
+    Object currentAperture;
+    Object plotState;
+
+    Polarity polarity;
+    Object mirroring;
+    Object rotation;
+    Object scaling;
+
+    boolean inRegion = false;
+
+    @Override
+    public int hashCode() {
+        return super.hashCode();
+    }
+
+    /**
+     * Creates a Default GerberContext in a default state.
+     *
+     * @see Page 14 of Ucamco NV Format Specification.
+     */
+    public GerberContext() {
+        this.format = null;
+        this.unit = null;
+        this.currentPoint = null;
+        this.currentAperture = null;
+        this.plotState = null;
+        this.polarity = Polarity.DARK;
+        this.mirroring = null; // TODO: NO Mirror
+        this.rotation = null; // TODO: No rotation
+        this.scaling = null; // TODO: No scaling
+    }
+}

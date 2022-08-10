@@ -1,0 +1,502 @@
+package com.varnernet.gerb4j;
+
+import org.parboiled.BaseParser;
+import org.parboiled.MatcherContext;
+import org.parboiled.Rule;
+import org.parboiled.annotations.BuildParseTree;
+import org.parboiled.matchers.CustomMatcher;
+import org.parboiled.support.Chars;
+
+import java.util.Arrays;
+
+@BuildParseTree
+public class GerberParser extends BaseParser<Object> {
+    Rule Start() {
+        return Sequence(
+                ZeroOrMore(FirstOf(
+                        G04(),
+                        MO(),
+                        FS(),
+                        AD(),
+                        AM(),
+                        Dnn(),
+                        D01(),
+                        D02(),
+                        D03(),
+                        G01(),
+                        G02(),
+                        G03(),
+                        G75(),
+                        LP(),
+                        LM(),
+                        LR(),
+                        LS(),
+                        RegionStatement(),
+                        ABStatement(),
+                        SRStatement(),
+                        TF(),
+                        TA(),
+                        TO(),
+                        TD()
+                )),
+                M02(),
+                EOI);
+    }
+
+
+    Rule FS() {
+        return Sequence(
+                String("%FS"),
+                String("LA"),
+                String("X"),
+                CoordinateDigits(),
+                String("Y"),
+                CoordinateDigits(),
+                "*%"
+        );
+    }
+
+    Rule CoordinateDigits() {
+        return Sequence(CharRange('1', '6'), CharRange('5', '6'));
+    }
+
+    Rule MO() {
+        return Sequence(
+                String("%MO"),
+                FirstOf(
+                        String("MM"),
+                        String("IN")
+                ),
+                String("*%")
+        );
+    }
+
+    Rule D01() {
+        return Sequence(
+                Optional(String("X"), Integer()),
+                Optional(String("Y"), Integer()),
+                Optional(String("I"), Integer(), String("J"), Integer()),
+                String("D01*")
+        );
+    }
+
+    Rule D02() {
+        return Sequence(
+                Optional(String("X"), Integer()),
+                Optional(String("Y"), Integer()),
+                String("D02*")
+        );
+    }
+
+    Rule D03() {
+        return Sequence(
+                Optional(String("X"), Integer()),
+                Optional(String("Y"), Integer()),
+                String("D03*")
+        );
+    }
+
+    Rule G01() {
+        return String("G01*");
+    }
+
+    Rule G02() {
+        return String("G02*");
+    }
+
+    Rule G03() {
+        return String("G03*");
+    }
+
+    Rule G75() {
+        return String("G75*");
+    }
+
+    Rule Dnn() {
+        return Sequence(ApertureIdentifier(), String("*"));
+    }
+
+    Rule G04() {
+        return Sequence(String("G04"), AString(), String("*"));
+    }
+
+    Rule M02() {
+        return String("M02*");
+    }
+
+    Rule LP() {
+        return Sequence(
+                String("%LP"),
+                FirstOf(String("C"),
+                        String("D")),
+                String("*%")
+        );
+    }
+
+    Rule LM() {
+        return Sequence(
+                String("%LM"),
+                FirstOf(
+                        String("N"),
+                        String("XY"),
+                        String("Y"),
+                        String("X")
+                ),
+                String("*%")
+        );
+    }
+
+    Rule LR() {
+        return Sequence(
+                String("%LR"),
+                Decimal(),
+                String("*%")
+        );
+    }
+
+    Rule LS() {
+        return Sequence(
+                String("%LS"),
+                Decimal(),
+                String("*%")
+        );
+    }
+
+    Rule AD() {
+        return Sequence(
+                String("%AD"),
+                ApertureIdentifier(),
+                FirstOf(
+                        Sequence(String("C"), Ch(','), Decimal(), Optional(Ch('X'), Decimal())),
+                        Sequence(String("R"), Ch(','), Decimal(), Ch('X'), Decimal(), Optional(Ch('X'), Decimal())),
+                        Sequence(String("O"), Ch(','), Decimal(), Ch('X'), Decimal(), Optional(Ch('X'), Decimal())),
+                        Sequence(String("P"), Ch(','), Decimal(), Ch('X'), Decimal(), Optional(Ch('X'), Decimal(), Optional(Ch('X'), Decimal()))),
+                        Sequence(Name(), Optional(Ch(','), Decimal(), ZeroOrMore(Ch('X'), Decimal())))
+                ),
+                String("*%")
+        );
+    }
+
+    Rule AM() {
+        return Sequence(
+                String("%AM"),
+                Name(),
+                Ch('*'),
+                MacroBody(),
+                Ch('%')
+        );
+    }
+
+    Rule MacroBody() {
+        return OneOrMore(FirstOf(Primitive(), VariableDefinition()));
+    }
+
+    Rule VariableDefinition() {
+        return Sequence(
+                MacroVariable(),
+                Ch('='),
+                Expr(),
+                Ch('*'));
+    }
+
+    Rule Primitive() {
+        return FirstOf(
+                Sequence(Ch('0'), AString(), Ch('*')),
+                Sequence(Ch('1'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Optional(Ch(','), Expr()), Ch('*')),
+                Sequence(String("20"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')),
+                Sequence(String("21"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')),
+                Sequence(Ch('4'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), OneOrMore(Ch(','), Expr(), Ch(','), Expr()), Ch(','), Expr(), Ch('*')),
+                Sequence(Ch('5'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')),
+                Sequence(Ch('7'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*'))
+        );
+    }
+
+    Rule MacroVariable() {
+        return Sequence(Ch('$'),
+                ZeroOrMore(CharRange('0', '9')),
+                CharRange('1', '9'),
+                ZeroOrMore(CharRange('0', '9')));
+    }
+
+    Rule Expr() {
+        return FirstOf(
+                Term(),
+                OneOrMore(AnyOf("+-"), Term()),
+                Sequence(Expr(), AnyOf("+-"), Term())
+        );
+    }
+
+    Rule Term() {
+        return FirstOf(
+                Factor(),
+                Sequence(Term(), AnyOf("x/"), Factor())
+        );
+    }
+
+    Rule Factor() {
+        return FirstOf(
+                UnsignedDecimal(),
+                MacroVariable(),
+                Sequence(Ch('('), Expr(), Ch(')'))
+        );
+    }
+
+    Rule RegionStatement() {
+        return Sequence(G36(), OneOrMore(Contour()), G37());
+    }
+
+    Rule Contour() {
+        return Sequence(D02(), ZeroOrMore(FirstOf(D01(), G01(), G02(), G03())));
+    }
+
+    Rule G36() {
+        return String("G36*");
+    }
+
+    Rule G37() {
+        return String("G37*");
+    }
+
+    Rule ABStatement() {
+        return Sequence(ABOpen(), Block(), ABClose());
+    }
+
+    Rule ABOpen() {
+        return Sequence(String("%AB"), ApertureIdentifier(), String("*%"));
+    }
+
+    Rule ABClose() {
+        return Sequence(String("%AB"), String("*%"));
+    }
+
+    Rule SRStatement() {
+        return Sequence(SROpen(), Block(), SRClose());
+    }
+
+    Rule SROpen() {
+        return Sequence(String("%SR"), Ch('X'), PositiveInteger(),
+                Ch('Y'), PositiveInteger(),
+                Ch('I'), Decimal(),
+                Ch('J'), Decimal(),
+                String("*%"));
+    }
+
+    Rule SRClose() {
+        return Sequence(String("%SR"), String("*%"));
+    }
+
+    Rule Block() {
+        return ZeroOrMore(
+                FirstOf(
+                        G04(),
+                        MO(),
+                        FS(),
+                        AD(),
+                        AM(),
+                        Dnn(),
+                        D01(),
+                        D02(),
+                        D03(),
+                        G01(),
+                        G02(),
+                        G03(),
+                        G75(),
+                        LP(),
+                        LM(),
+                        LR(),
+                        LS(),
+                        RegionStatement(),
+                        ABStatement(),
+                        TF(),
+                        TA(),
+                        TO(),
+                        TD()
+                ));
+    }
+
+    Rule TF() {
+        return Sequence(String("%TF"), FileAttributeName(),
+                ZeroOrMore(String(","), AField()),
+                String("*%"));
+    }
+
+    Rule TA() {
+        return Sequence(String("%TA"), ApertureAttributeName(),
+                ZeroOrMore(String(","), AField()),
+                String("*%"));
+    }
+
+    Rule TO() {
+        return Sequence(String("%TO"), ObjectAttributeName(),
+                ZeroOrMore(String(","), AField()),
+                String("*%"));
+    }
+
+    Rule TD() {
+        return Sequence(String("%TD"),
+                FirstOf(
+                        FileAttributeName(),
+                        ApertureAttributeName(),
+                        ObjectAttributeName(),
+                        UserName()
+                ),
+                String("*%")
+        );
+    }
+
+    Rule FileAttributeName() {
+        return FirstOf(
+                String(".Part"),
+                String(".FileFunction"),
+                String(".FilePolarity"),
+                String(".SameCoordinates"),
+                String(".CreationDate"),
+                String(".GenerationSoftware"),
+                String(".ProjectId"),
+                String(".MD5"),
+                UserName()
+        );
+    }
+
+    Rule ApertureAttributeName() {
+        return FirstOf(
+                String(".AperFunction"),
+                String(".DrillTolerance"),
+                String(".FlashText"),
+                UserName());
+    }
+
+    Rule ObjectAttributeName() {
+        return FirstOf(
+                String(".N"),
+                String(".P"),
+                Sequence(String(".C"), String(",")),
+                String(".CRot"),
+                String(".CMfr"),
+                String(".CVal"),
+                String(".CMnt"),
+                String(".CFtp"),
+                String(".CPgN"),
+                String(".CPgD"),
+                String(".CHgt"),
+                String(".CLbN"),
+                String(".CLbD"),
+                String(".CSup"),
+                UserName());
+    }
+
+    Rule Digit() {
+        return CharRange('0', '9');
+    }
+
+    Rule UnsignedInteger() {
+        return OneOrMore(Digit());
+    }
+
+    Rule PositiveInteger() {
+        return Sequence(ZeroOrMore(Digit()), Digit(), ZeroOrMore(Digit()));
+    }
+
+    Rule Integer() {
+        return Sequence(Optional(AnyOf("+-")), OneOrMore(Digit()));
+    }
+
+    Rule UnsignedDecimal() {
+        return FirstOf(
+                // Digit preceding decimal and digits after.
+                Sequence(OneOrMore(Digit()), Optional(".", ZeroOrMore(Digit()))),
+                // Decimal then digits after.
+                Sequence(".", OneOrMore(Digit()))
+        );
+    }
+
+    Rule Decimal() {
+        return Sequence(
+                Optional(AnyOf("+-")),
+                FirstOf(
+                        Sequence(OneOrMore(Digit()), Optional(Ch('.'), ZeroOrMore(Digit()))),
+                        Sequence(Ch('.'), OneOrMore(Digit()))
+        ));
+    }
+
+    Rule ApertureIdentifier() {
+        return Sequence("D", ZeroOrMore("0"), CharRange('1', '9'), OneOrMore(Digit()));
+    }
+
+    Rule Name() {
+        return Sequence(
+                AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$"),
+                ZeroOrMore(AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
+        );
+    }
+
+    Rule UserName() {
+        return Sequence(
+                AnyOf("_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$"),
+                ZeroOrMore(AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
+        );
+    }
+
+    Rule AString() {
+        return ZeroOrMore(new AnyExceptMatcher(new char[]{'*', '%'}));
+    }
+
+    Rule AField() {
+        return ZeroOrMore(new AnyExceptMatcher(new char[]{'*', '%', ','}));
+    }
+
+    /**
+     * A matcher that will match any character except those provided
+     */
+    private class AnyExceptMatcher extends CustomMatcher {
+        private char[] excludes;
+
+        public AnyExceptMatcher(char[] excludes) {
+            super("ANYBUT");
+            this.excludes = excludes;
+            Arrays.sort(this.excludes);
+        }
+
+        @Override
+        public <V> boolean match(MatcherContext<V> context) {
+            switch (context.getCurrentChar()) {
+                case Chars.DEL_ERROR:
+                case Chars.INS_ERROR:
+                case Chars.RESYNC:
+                case Chars.RESYNC_START:
+                case Chars.RESYNC_END:
+                case Chars.RESYNC_EOI:
+                case Chars.EOI:
+                    return false;
+            }
+
+            if (Arrays.binarySearch(excludes, context.getCurrentChar()) >= 0) {
+                return false;
+            }
+
+            context.advanceIndex(1);
+            context.createNode();
+            return true;
+        }
+
+        @Override
+        public boolean isSingleCharMatcher() {
+            return false;
+        }
+
+        @Override
+        public boolean canMatchEmpty() {
+            return true;
+        }
+
+        @Override
+        public boolean isStarterChar(char c) {
+            return Arrays.binarySearch(excludes, c) == -1;
+        }
+
+        @Override
+        public char getStarterChar() {
+            return ' ';
+        }
+    }
+}

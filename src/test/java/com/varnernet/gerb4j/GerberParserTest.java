@@ -4,15 +4,44 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 import org.parboiled.Parboiled;
+import org.parboiled.Rule;
 import org.parboiled.parserunners.ReportingParseRunner;
 import org.parboiled.support.ParseTreeUtils;
 import org.parboiled.support.ParsingResult;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 /**
  * Unit test for simple App.
  */
 public class GerberParserTest
 {
+    private String loadfile(final String name) {
+        try (InputStream in = getClass().getResourceAsStream(name);
+             ByteArrayOutputStream out = new ByteArrayOutputStream())
+        {
+            byte[] buffer = new byte[4096];
+            int length = 0;
+            while ((length = in.read(buffer)) != -1) {
+                out.write(buffer, 0, length);
+            }
+            return out.toString(StandardCharsets.UTF_8).replaceAll("\\s+", "");
+        } catch (final IOException ioe) {
+            // We're testing, so toss this one waaaaay up.
+            throw new RuntimeException(ioe);
+        }
+    }
+
+    private void parseAs(final String input, final Rule baseRule) {
+        ParsingResult<?> result = new ReportingParseRunner(baseRule).run(input);
+        String parseTreePrintout = ParseTreeUtils.printNodeTree(result);
+        System.err.println(parseTreePrintout);
+        assertTrue( result.matched );
+    }
+
+
     /**
      * Tests the ability of the parser to properly parse the basic example on page 10 of the Gerber X2 spec.
      */
@@ -27,11 +56,7 @@ public class GerberParserTest
             M02*
             """.replaceAll("\\s+", "");
 
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result = new ReportingParseRunner(parser.Start()).run(input);
-        String parseTreePrintout = ParseTreeUtils.printNodeTree(result);
-        System.out.println(parseTreePrintout);
-        assertTrue( result.matched );
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
     }
 
     /**
@@ -40,124 +65,165 @@ public class GerberParserTest
      */
     @Test
     public void TwoSquareBoxes() {
-        String input = """
-                G04 Ucamco ex. 1: Two square boxes*
-                %MOMM*%
-                %FSLAX26Y26*%
-                %TF.Part,Other,example*%
-                %LPD*%
-                %ADD10C,0.010*%
-                D10*
-                X0Y0D02*
-                G01*
-                X5000000Y0D01*
-                Y5000000D01*
-                X0D01*
-                Y0D01*
-                X6000000D02*
-                X11000000D01*
-                Y5000000D01*
-                X6000000D01*
-                Y0D01*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input = loadfile("/layers/2-13-1_Two_square_boxes.gbr");
 
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result = new ReportingParseRunner(parser.Start()).run(input);
-        String parseTreePrintout = ParseTreeUtils.printNodeTree(result);
-        System.out.println(parseTreePrintout);
-        assertTrue( result.matched );
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
     }
 
     @Test
     public void PolaritiesAndApertures() {
-        String input = """
-                G04 Ucamco ex. 2: Shapes*
-                G04 Ucamco ex. 2: Shapes*
-                %MOMM*%
-                %FSLAX36Y36*%
-                %TF.FileFunction,Other,Sample*%
-                G04 Define Apertures*
-                %AMTHERMAL80*
-                7,0,0,0.800,0.550,0.125,45*%
-                %ADD10C,0.1*%
-                %ADD11C,0.6*%
-                %ADD12R,0.6X0.6*%
-                %ADD13R,0.4X1.00*%
-                %ADD14R,1.00X0.4*%
-                %ADD15O,0.4X01.00*%
-                %ADD16P,1.00X3*%
-                %ADD19THERMAL80*%
-                G04 Start image generation*
-                D10*
-                X0Y2500000D02*
-                G01*
-                X0Y0D01*
-                X2500000Y0D01*
-                X10000000Y10000000D02*
-                X15000000D01*
-                X20000000Y15000000D01*
-                X25000000D02*
-                Y10000000D01*
-                D11*
-                X10000000Y10000000D03*
-                X20000000D03*
-                X25000000D03*
-                Y15000000D03*
-                X20000000D03*
-                D12*
-                X10000000Y15000000D03*
-                D13*
-                X30000000Y15000000D03*
-                D14*
-                Y12500000D03*
-                D15*
-                Y10000000D03*
-                D10*
-                X37500000Y10000000D02*
-                G75*
-                G03*
-                X37500000Y10000000I2500000J0D01*
-                D16*
-                X34000000Y10000000D03*
-                X35000000Y9000000D03*
-                G36*
-                X5000000Y20000000D02*
-                G01*
-                Y37500000D01*
-                X37500000D01*
-                Y20000000D01*
-                X5000000D01*
-                G37*
-                %LPC*%
-                G36*
-                X10000000Y25000000D02*
-                Y30000000D01*
-                G02*
-                X12500000Y32500000I2500000J0D01*
-                G01*
-                X30000000D01*
-                G02*
-                X30000000Y25000000I0J-3750000D01*
-                G01*
-                X10000000D01*
-                G37*
-                %LPD*%
-                D10*
-                X15000000Y28750000D02*
-                X20000000D01*
-                D11*
-                X15000000Y28750000D03*
-                X20000000D03*
-                D19*
-                X28750000Y28750000D03*
-                M02*
-                """.replaceAll("\\s", "");
+        String input = loadfile("/layers/2-13-2_Polarities_and_Apertures.gbr");
 
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result = new ReportingParseRunner(parser.Start()).run(input);
-        String parseTreePrintout = ParseTreeUtils.printNodeTree(result);
-        System.out.println(parseTreePrintout);
-        assertTrue( result.matched );
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void NestedBlocks() {
+        String input = loadfile("/layers/4-6-4_Nested_blocks.gbr");
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void BlockWithDifferentOrientations() {
+        String input = loadfile("/layers/4-11-6_Block_with_different_orientations.gbr");
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void ADrillFile() {
+        String input = loadfile("/layers/6-1-6-2_A_drill_file.gbr");
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void MacroVariable() {
+        String[] input = new String[] {
+                "$5",
+                "$10",
+                "$010234"
+        };
+
+        for (String i : input) {
+            parseAs(i, Parboiled.createParser(GerberParser.class).MacroVariable());
+        }
+    }
+
+    public void Term() {
+        String[] input = new String[] {
+                "$4",
+                "8",
+                "8.0",
+                "0.567",
+                "$2/3",
+        };
+
+        for (String i : input) {
+            parseAs(i, Parboiled.createParser(GerberParser.class).Term());
+        }
+    }
+
+    @Test
+    public void VariableDefinition() {
+        String[] input = new String[] {
+                "$4=3*",
+                "$3=$5*",
+                "$6=$3/4*",
+                "$5=$1/2-$3*"
+        };
+
+        for (String i : input) {
+            parseAs(i, Parboiled.createParser(GerberParser.class).VariableDefinition());
+        }
+    }
+
+    @Test
+    public void Expr() {
+        String[] input = new String[]{
+                "$2/2-$3+$5",
+                "$1/2-3/2x$3+$4"
+        };
+        for (String i : input) {
+            parseAs(i, Parboiled.createParser(GerberParser.class).Expr());
+        }
+    }
+
+    @Test
+    public void UnsignedDecimal() {
+        String[] input = new String[] {
+                "4",
+                "8.",
+                "5.0",
+                "0456.8745",
+                ".8675"
+        };
+
+        for (String i : input) {
+            parseAs(i, Parboiled.createParser(GerberParser.class).UnsignedDecimal());
+        }
+    }
+
+    @Test
+    public void Factor() {
+        String[] input = new String[] {
+                // Unsigned Decimals.
+                "8.",
+                "5.0",
+                "0456.8745",
+                ".8675",
+                // Macro Variables
+                "$5",
+                "$0234",
+                "$01",
+                "$1",
+                // Expressions
+                "(2-1)",
+                "(5x6)"
+        };
+
+        for (String i : input) {
+            parseAs(i, Parboiled.createParser(GerberParser.class).Factor());
+        }
+    }
+
+    @Test
+    public void SampleMacro() {
+        String input = loadfile("/layers/sample_macro.gbr");
+
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void SampleMacroX1() {
+        String input = loadfile("/layers/sample_macro_X1.gbr");
+
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void SMDPrim20() {
+        String input = loadfile("/layers/SMD_prim_20.gbr");
+
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void SMDPrim20X1() {
+        String input = loadfile("/layers/SMD_prim_20_X1.gbr");
+
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void SMDPrim21() {
+        String input = loadfile("/layers/SMD_prim_21.gbr");
+
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+    }
+
+    @Test
+    public void SMDPrim21X1() {
+        String input = loadfile("/layers/SMD_prim_21_X1.gbr");
+
+        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
     }
 }

@@ -213,23 +213,34 @@ public class GerberParser extends BaseParser<Object> {
 
     Rule MacroVariable() {
         return Sequence(Ch('$'),
-                ZeroOrMore(CharRange('0', '9')),
-                CharRange('1', '9'),
-                ZeroOrMore(CharRange('0', '9')));
+                FirstOf(
+                        CharRange('1', '9'),
+                        OneOrMore(Digit())
+                ));
     }
 
     Rule Expr() {
         return FirstOf(
-                Term(),
                 OneOrMore(AnyOf("+-"), Term()),
-                Sequence(Expr(), AnyOf("+-"), Term())
+                // expr [+-] term. Expand Expr here into a sequence of one or more of the things Expr matches.
+                Sequence(
+                        FirstOf(
+                            OneOrMore(AnyOf("+-"), Term()),
+                            Term()
+                        ), OneOrMore(Sequence(AnyOf("+-"), Term()))),
+                Term()
         );
     }
 
     Rule Term() {
         return FirstOf(
-                Factor(),
-                Sequence(Term(), AnyOf("x/"), Factor())
+                // term [x/] factor. Expand Term here into a sequence of one or more of the things Term matches.
+                Sequence(
+                        FirstOf(
+                                OneOrMore(AnyOf("x/"), Factor()),
+                                Factor()
+                        ), OneOrMore(Sequence(AnyOf("x/"), Factor()))),
+                Factor()
         );
     }
 
@@ -389,12 +400,20 @@ public class GerberParser extends BaseParser<Object> {
         return CharRange('0', '9');
     }
 
+/*
+    The UCamco specification claims that a Dnn() uses the unsigned_integer spec in section 4.6 Set Current Aperture Dnn.
+    However, the actual PEG format never references this rule, as it imposes a more-strict match against Aperture names
+    to avoid aperture definitions < 10.
+
+    For the sake of my code coverage metrics and 'correctness' in this file, I'm commenting out this Rule.
+
     Rule UnsignedInteger() {
         return OneOrMore(Digit());
     }
+*/
 
     Rule PositiveInteger() {
-        return Sequence(ZeroOrMore(Digit()), Digit(), ZeroOrMore(Digit()));
+        return OneOrMore(Digit());
     }
 
     Rule Integer() {
@@ -416,7 +435,7 @@ public class GerberParser extends BaseParser<Object> {
                 FirstOf(
                         Sequence(OneOrMore(Digit()), Optional(Ch('.'), ZeroOrMore(Digit()))),
                         Sequence(Ch('.'), OneOrMore(Digit()))
-        ));
+                ));
     }
 
     Rule ApertureIdentifier() {

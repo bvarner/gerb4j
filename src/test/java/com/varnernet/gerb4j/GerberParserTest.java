@@ -58,11 +58,11 @@ public class GerberParserTest {
                 """.replaceAll("\\s+", "");
 
         GerberContext gerber = parseAs(input, Parboiled.createParser(GerberParser.class).Start());
-//        assertEquals(Mode.MM, gerber.unit);
-//        assertEquals(2, gerber.format.xLeading);
-//        assertEquals(6, gerber.format.xTrailing);
-//        assertEquals(2, gerber.format.yLeading);
-//        assertEquals(6, gerber.format.yTrailing);
+        assertEquals(Mode.MM, gerber.unit);
+        assertEquals(2, gerber.format.xLeading);
+        assertEquals(6, gerber.format.xTrailing);
+        assertEquals(2, gerber.format.yLeading);
+        assertEquals(6, gerber.format.yTrailing);
     }
 
     /**

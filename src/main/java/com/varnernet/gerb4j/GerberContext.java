@@ -1,6 +1,7 @@
 package com.varnernet.gerb4j;
 
 import java.awt.geom.Point2D;
+import java.util.HashMap;
 
 public class GerberContext {
     Mode unit;
@@ -14,6 +15,8 @@ public class GerberContext {
     Object mirroring;
     Object rotation;
     Object scaling;
+
+    HashMap<String, Aperture> apertures;
 
     boolean inRegion = false;
 
@@ -37,6 +40,7 @@ public class GerberContext {
         this.mirroring = null; // TODO: NO Mirror
         this.rotation = null; // TODO: No rotation
         this.scaling = null; // TODO: No scaling
+        this.apertures = new HashMap<>();
     }
 
     public void setMode(final Mode unit) {

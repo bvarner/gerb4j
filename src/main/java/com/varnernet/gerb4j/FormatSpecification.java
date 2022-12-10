@@ -6,7 +6,9 @@ public class FormatSpecification {
     int yLeading;
     int yTrailing;
 
-    /** Default no-arg to facilitate testing */
+    /**
+     * Default no-arg to facilitate testing
+     */
     FormatSpecification() {
     }
 

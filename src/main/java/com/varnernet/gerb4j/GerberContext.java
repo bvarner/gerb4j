@@ -16,7 +16,7 @@ public class GerberContext {
     Object rotation;
     Object scaling;
 
-    HashMap<String, Aperture> apertures;
+    HashMap<String, Aperture> apertureDictionary;
 
     boolean inRegion = false;
 
@@ -40,7 +40,7 @@ public class GerberContext {
         this.mirroring = null; // TODO: NO Mirror
         this.rotation = null; // TODO: No rotation
         this.scaling = null; // TODO: No scaling
-        this.apertures = new HashMap<>();
+        this.apertureDictionary = new HashMap<>();
     }
 
     public void setMode(final Mode unit) {

@@ -6,6 +6,7 @@ import org.parboiled.Rule;
 import org.parboiled.parserunners.ReportingParseRunner;
 import org.parboiled.support.ParseTreeUtils;
 import org.parboiled.support.ParsingResult;
+import org.parboiled.support.Var;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -63,6 +64,8 @@ public class GerberParserTest {
         assertEquals(6, gerber.format.xTrailing);
         assertEquals(2, gerber.format.yLeading);
         assertEquals(6, gerber.format.yTrailing);
+
+        assertEquals(1, gerber.apertureDictionary.size());
     }
 
     /**
@@ -167,6 +170,24 @@ public class GerberParserTest {
             parseAs(i, Parboiled.createParser(GerberParser.class).UnsignedDecimal());
         }
     }
+
+    @Test
+    public void Decimal() {
+        String[] input = new String[]{
+                "4",
+                "8.",
+                "5.0",
+                "0456.8745",
+                ".8675"
+        };
+
+        for (String i : input) {
+            Var<String> result = new Var();
+            parseAs(i, Parboiled.createParser(GerberParser.class).Decimal(result));
+            assertEquals(i, result.get());
+        }
+    }
+
 
     @Test
     public void Factor() {

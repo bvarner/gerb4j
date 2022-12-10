@@ -99,8 +99,8 @@ public class GerberParser extends BaseParser<Object> {
                         return true;
                     }
                 },
-                push(gerber.get()),
-                String("*%")
+                String("*%"),
+                push(gerber.get())
         );
     }
 
@@ -146,7 +146,8 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule Dnn() {
-        return Sequence(ApertureIdentifier(), String("*"));
+        Var<String> identifier = new Var();
+        return Sequence(ApertureIdentifier(identifier), String("*"));
     }
 
     Rule G04() {
@@ -179,18 +180,30 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
+    /**
+     * Load rotation (rotation angle)
+     *
+     * @return
+     */
     Rule LR() {
+        Var<String> rotationAngle = new Var<>();
         return Sequence(
                 String("%LR"),
-                Decimal(),
+                Decimal(rotationAngle),
                 String("*%")
         );
     }
 
+    /**
+     * Load scaling (scaling factor)
+     *
+     * @return
+     */
     Rule LS() {
+        Var<String> scalingFactor = new Var<>();
         return Sequence(
                 String("%LS"),
-                Decimal(),
+                Decimal(scalingFactor),
                 String("*%")
         );
     }
@@ -201,21 +214,37 @@ public class GerberParser extends BaseParser<Object> {
      */
     Rule AD() {
         Var<GerberContext> gerber = new Var<>();
+        Var<String> identifier = new Var<>();
+        Var<Aperture> template = new Var<>();
         return Sequence(
                 gerber.set((GerberContext) pop()),
                 String("%AD"),
-                ApertureIdentifier(),
+                ApertureIdentifier(identifier),
                 FirstOf(
-                        Sequence(String("C"), Ch(','), Decimal(), Optional(Ch('X'), Decimal())),
-                        Sequence(String("R"), Ch(','), Decimal(), Ch('X'), Decimal(), Optional(Ch('X'), Decimal())),
-                        Sequence(String("O"), Ch(','), Decimal(), Ch('X'), Decimal(), Optional(Ch('X'), Decimal())),
-                        Sequence(String("P"), Ch(','), Decimal(), Ch('X'), Decimal(), Optional(Ch('X'), Decimal(), Optional(Ch('X'), Decimal()))),
-                        Sequence(Name(), Optional(Ch(','), Decimal(), ZeroOrMore(Ch('X'), Decimal())))
+                        CircleAperture(template, identifier),
+                        Sequence(String("R"), Ch(','), Decimal(new Var<String>()), Ch('X'), Decimal(new Var<String>()), Optional(Ch('X'), Decimal(new Var<String>()))),
+                        Sequence(String("O"), Ch(','), Decimal(new Var<String>()), Ch('X'), Decimal(new Var<String>()), Optional(Ch('X'), Decimal(new Var<String>()))),
+                        Sequence(String("P"), Ch(','), Decimal(new Var<String>()), Ch('X'), Decimal(new Var<String>()), Optional(Ch('X'), Decimal(new Var<String>()), Optional(Ch('X'), Decimal(new Var<String>())))),
+                        Sequence(Name(), Optional(Ch(','), Decimal(new Var<String>()), ZeroOrMore(Ch('X'), Decimal(new Var<String>()))))
                 ),
-                push(gerber.get()),
-                String("*%")
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        gerber.get().apertureDictionary.put(identifier.get(), template.get());
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
+
+    Rule CircleAperture(Var<Aperture> result, Var<String> identifier) {
+        Var<String> diameter = new Var<>();
+        Var<String> holeDiameter = new Var<>();
+        return Sequence(String("C"), Ch(','), Decimal(diameter), Optional(Ch('X'), Decimal(holeDiameter)), result.set(new CircleAperture(identifier.get(), diameter.get(), holeDiameter.get())));
+    }
+
 
     Rule AM() {
         return Sequence(
@@ -313,7 +342,8 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule ABOpen() {
-        return Sequence(String("%AB"), ApertureIdentifier(), String("*%"));
+        Var<String> identifier = new Var();
+        return Sequence(String("%AB"), ApertureIdentifier(identifier), String("*%"));
     }
 
     Rule ABClose() {
@@ -324,11 +354,16 @@ public class GerberParser extends BaseParser<Object> {
         return Sequence(SROpen(), Block(), SRClose());
     }
 
+    /**
+     * Step And Repeat
+     *
+     * @return
+     */
     Rule SROpen() {
         return Sequence(String("%SR"), Ch('X'), PositiveInteger(),
                 Ch('Y'), PositiveInteger(),
-                Ch('I'), Decimal(),
-                Ch('J'), Decimal(),
+                Ch('I'), Decimal(new Var<>()),
+                Ch('J'), Decimal(new Var<>()),
                 String("*%"));
     }
 
@@ -469,17 +504,21 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
-    Rule Decimal() {
+    Rule Decimal(Var<String> result) {
         return Sequence(
                 Optional(AnyOf("+-")),
                 FirstOf(
                         Sequence(OneOrMore(Digit()), Optional(Ch('.'), ZeroOrMore(Digit()))),
                         Sequence(Ch('.'), OneOrMore(Digit()))
-                ));
+                ), result.set(match()));
     }
 
-    Rule ApertureIdentifier() {
-        return Sequence("D", ZeroOrMore("0"), CharRange('1', '9'), OneOrMore(Digit()));
+    /**
+     * @param identifier Output variable set to matched identifier.
+     * @return
+     */
+    Rule ApertureIdentifier(Var<String> identifier) {
+        return Sequence(Sequence("D", ZeroOrMore("0"), CharRange('1', '9'), OneOrMore(Digit())), identifier.set(match()));
     }
 
     Rule Name() {

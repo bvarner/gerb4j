@@ -1,7 +1,5 @@
 package com.varnernet.gerb4j;
 
-import static org.junit.Assert.assertTrue;
-
 import org.junit.Test;
 import org.parboiled.Parboiled;
 import org.parboiled.Rule;
@@ -9,19 +7,21 @@ import org.parboiled.parserunners.ReportingParseRunner;
 import org.parboiled.support.ParseTreeUtils;
 import org.parboiled.support.ParsingResult;
 
-import java.io.*;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Unit test for simple App.
  */
-public class GerberParserTest
-{
+public class GerberParserTest {
     private String loadfile(final String name) {
         try (InputStream in = getClass().getResourceAsStream(name);
-             ByteArrayOutputStream out = new ByteArrayOutputStream())
-        {
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[4096];
             int length = 0;
             while ((length = in.read(buffer)) != -1) {
@@ -34,11 +34,12 @@ public class GerberParserTest
         }
     }
 
-    private void parseAs(final String input, final Rule baseRule) {
-        ParsingResult<?> result = new ReportingParseRunner(baseRule).run(input);
+    private GerberContext parseAs(final String input, final Rule baseRule) {
+        ParsingResult<GerberContext> result = new ReportingParseRunner(baseRule).run(input);
         String parseTreePrintout = ParseTreeUtils.printNodeTree(result);
         System.err.println(parseTreePrintout);
-        assertTrue( result.matched );
+        assertTrue(result.matched);
+        return result.resultValue;
     }
 
 
@@ -48,15 +49,20 @@ public class GerberParserTest
     @Test
     public void CanParseSimpleExample() {
         String input = """
-            %FSLAX26Y26*%
-            %MOMM*%
-            %ADD100C,1.5*%
-            D100*
-            X0Y0D03*
-            M02*
-            """.replaceAll("\\s+", "");
+                %FSLAX26Y26*%
+                %MOMM*%
+                %ADD100C,1.5*%
+                D100*
+                X0Y0D03*
+                M02*
+                """.replaceAll("\\s+", "");
 
-        parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+        GerberContext gerber = parseAs(input, Parboiled.createParser(GerberParser.class).Start());
+//        assertEquals(Mode.MM, gerber.unit);
+//        assertEquals(2, gerber.format.xLeading);
+//        assertEquals(6, gerber.format.xTrailing);
+//        assertEquals(2, gerber.format.yLeading);
+//        assertEquals(6, gerber.format.yTrailing);
     }
 
     /**
@@ -97,7 +103,7 @@ public class GerberParserTest
 
     @Test
     public void MacroVariable() {
-        String[] input = new String[] {
+        String[] input = new String[]{
                 "$5",
                 "$10",
                 "$010234"
@@ -109,7 +115,7 @@ public class GerberParserTest
     }
 
     public void Term() {
-        String[] input = new String[] {
+        String[] input = new String[]{
                 "$4",
                 "8",
                 "8.0",
@@ -124,7 +130,7 @@ public class GerberParserTest
 
     @Test
     public void VariableDefinition() {
-        String[] input = new String[] {
+        String[] input = new String[]{
                 "$4=3*",
                 "$3=$5*",
                 "$6=$3/4*",
@@ -149,7 +155,7 @@ public class GerberParserTest
 
     @Test
     public void UnsignedDecimal() {
-        String[] input = new String[] {
+        String[] input = new String[]{
                 "4",
                 "8.",
                 "5.0",
@@ -164,7 +170,7 @@ public class GerberParserTest
 
     @Test
     public void Factor() {
-        String[] input = new String[] {
+        String[] input = new String[]{
                 // Unsigned Decimals.
                 "8.",
                 "5.0",

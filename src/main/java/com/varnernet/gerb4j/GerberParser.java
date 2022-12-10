@@ -1,17 +1,18 @@
 package com.varnernet.gerb4j;
 
-import org.parboiled.BaseParser;
-import org.parboiled.MatcherContext;
-import org.parboiled.Rule;
+import org.parboiled.*;
 import org.parboiled.annotations.BuildParseTree;
 import org.parboiled.matchers.CustomMatcher;
 import org.parboiled.support.Chars;
+import org.parboiled.support.Var;
 
 import java.util.Arrays;
 
 @BuildParseTree
 public class GerberParser extends BaseParser<Object> {
     Rule Start() {
+        Var<GerberContext> gerber = new Var(new GerberContext());
+
         return Sequence(
                 ZeroOrMore(FirstOf(
                         G04(),
@@ -40,24 +41,35 @@ public class GerberParser extends BaseParser<Object> {
                         TD()
                 )),
                 M02(),
-                EOI);
+                EOI,
+                push(gerber.get())); // TODO: Change this so we don't push a non-string to the value stack.
     }
 
 
     Rule FS() {
-        return Sequence(
+        Rule fsRule = Sequence(
                 String("%FS"),
                 String("LA"),
                 String("X"),
-                CoordinateDigits(),
+                CoordinateDigits(), // push()
                 String("Y"),
-                CoordinateDigits(),
-                "*%"
+                CoordinateDigits(), // push()
+                "*%",
+                swap(), // invert and....
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        // TODO: Manipulate root node
+                        //gerber.get().setFormat(new FormatSpecification((String) pop(), (String) pop()));
+                        return true;
+                    }
+                }
         );
+        return fsRule;
     }
 
     Rule CoordinateDigits() {
-        return Sequence(CharRange('1', '6'), CharRange('5', '6'));
+        return Sequence(Sequence(CharRange('1', '6'), CharRange('5', '6')), push(match()));
     }
 
     Rule MO() {
@@ -67,6 +79,14 @@ public class GerberParser extends BaseParser<Object> {
                         String("MM"),
                         String("IN")
                 ),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        // TODO Manipulate root Node.
+//                        gerber.get().setMode(Mode.valueOf(match()));
+                        return true;
+                    }
+                },
                 String("*%")
         );
     }
@@ -225,8 +245,8 @@ public class GerberParser extends BaseParser<Object> {
                 // expr [+-] term. Expand Expr here into a sequence of one or more of the things Expr matches.
                 Sequence(
                         FirstOf(
-                            OneOrMore(AnyOf("+-"), Term()),
-                            Term()
+                                OneOrMore(AnyOf("+-"), Term()),
+                                Term()
                         ), OneOrMore(Sequence(AnyOf("+-"), Term()))),
                 Term()
         );
@@ -517,5 +537,11 @@ public class GerberParser extends BaseParser<Object> {
         public char getStarterChar() {
             return ' ';
         }
+    }
+
+    public boolean replaceTop(final Object v) {
+        pop();
+        push(v);
+        return true;
     }
 }

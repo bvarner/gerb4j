@@ -1,0 +1,54 @@
+package com.varnernet.gerb4j;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+
+public class FormatSpecificationTest {
+    @Test
+    public void testFormatXFormatSpec() {
+        FormatSpecification spec = new FormatSpecification();
+        spec.setXFormat('3', '6');
+        assertEquals(23.456789, spec.getX("23456789"), 0);
+        assertEquals(23.456789, spec.getX("023456789"), 0);
+    }
+
+    @Test
+    public void testFormatYFormatSpec() {
+        FormatSpecification spec = new FormatSpecification();
+        spec.setYFormat('3', '6');
+        assertEquals(43.987654, spec.getY("43987654"), 0);
+        assertEquals(43.987654, spec.getY("043987654"), 0);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testInvalidArgumentY() {
+        FormatSpecification spec = new FormatSpecification();
+        spec.setYFormat('3', '6');
+        spec.getY("0043987654");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testInvalidArgumentX() {
+        FormatSpecification spec = new FormatSpecification();
+        spec.setXFormat('3', '6');
+        spec.getX("0043987654");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testInvalidXFormat() {
+        FormatSpecification spec = new FormatSpecification("86", "36");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testInvalidYFormat() {
+        FormatSpecification spec = new FormatSpecification("36", "42");
+    }
+
+    @Test
+    public void testConstructor() {
+        FormatSpecification spec = new FormatSpecification("36", "65");
+        assertEquals(0000.000123, spec.getX("123"), 0);
+        assertEquals(0000000.00123, spec.getY("123"), 0);
+    }
+}

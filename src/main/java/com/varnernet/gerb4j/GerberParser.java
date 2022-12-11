@@ -10,6 +10,7 @@ import org.parboiled.matchers.CustomMatcher;
 import org.parboiled.support.Chars;
 import org.parboiled.support.Var;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 
 /**
@@ -222,10 +223,10 @@ public class GerberParser extends BaseParser<Object> {
                 ApertureIdentifier(identifier),
                 FirstOf(
                         CircleAperture(template, identifier),
-                        Sequence(String("R"), Ch(','), Decimal(new Var<String>()), Ch('X'), Decimal(new Var<String>()), Optional(Ch('X'), Decimal(new Var<String>()))),
-                        Sequence(String("O"), Ch(','), Decimal(new Var<String>()), Ch('X'), Decimal(new Var<String>()), Optional(Ch('X'), Decimal(new Var<String>()))),
-                        Sequence(String("P"), Ch(','), Decimal(new Var<String>()), Ch('X'), Decimal(new Var<String>()), Optional(Ch('X'), Decimal(new Var<String>()), Optional(Ch('X'), Decimal(new Var<String>())))),
-                        Sequence(Name(), Optional(Ch(','), Decimal(new Var<String>()), ZeroOrMore(Ch('X'), Decimal(new Var<String>()))))
+                        RectangleAperture(template, identifier),
+                        ObroundAperture(template, identifier),
+                        PolygonAperture(template, identifier),
+                        TemplateCall(template, identifier)
                 ),
                 String("*%"),
                 new Action() {
@@ -239,17 +240,67 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
-    Rule CircleAperture(Var<Aperture> result, Var<String> identifier) {
+    Rule CircleAperture(final Var<Aperture> result, final Var<String> identifier) {
         Var<String> diameter = new Var<>();
         Var<String> holeDiameter = new Var<>();
-        return Sequence(String("C"), Ch(','), Decimal(diameter), Optional(Ch('X'), Decimal(holeDiameter)), result.set(new CircleAperture(identifier.get(), diameter.get(), holeDiameter.get())));
+        return Sequence(String("C"), Ch(','), Decimal(diameter), Optional(Ch('X'), Decimal(holeDiameter)),
+                result.set(new CircleAperture(identifier.get(), diameter.get(), holeDiameter.get())));
+    }
+
+    Rule RectangleAperture(final Var<Aperture> result, final Var<String> identifier) {
+        Var<String> xSize = new Var<>();
+        Var<String> ySize = new Var<>();
+        Var<String> holeDiameter = new Var<>();
+        return Sequence(String("R"), Ch(','), Decimal(xSize), Ch('X'), Decimal(ySize),
+                Optional(Ch('X'), Decimal(holeDiameter)),
+                result.set(new RectangleAperture(identifier.get(), xSize.get(), ySize.get(), holeDiameter.get())));
+    }
+
+    Rule ObroundAperture(final Var<Aperture> result, final Var<String> identifier) {
+        Var<String> xSize = new Var<>();
+        Var<String> ySize = new Var<>();
+        Var<String> holeDiameter = new Var<>();
+        return Sequence(String("O"), Ch(','), Decimal(xSize), Ch('X'), Decimal(ySize),
+                Optional(Ch('X'), Decimal(holeDiameter)),
+                result.set(new ObroundAperture(identifier.get(), xSize.get(), ySize.get(), holeDiameter.get())));
+    }
+
+    Rule PolygonAperture(final Var<Aperture> result, final Var<String> identifier) {
+        Var<String> outerDiameter = new Var<>();
+        Var<String> vertices = new Var<>();
+        Var<String> rotation = new Var<>();
+        Var<String> holeDiameter = new Var<>();
+
+        return Sequence(String("P"), Ch(','), Decimal(outerDiameter), Ch('X'), Decimal(vertices),
+                Optional(Ch('X'), Decimal(rotation),
+                        Optional(Ch('X'), Decimal(holeDiameter))),
+                result.set(new PolygonAperture(identifier.get(), outerDiameter.get(), vertices.get(),
+                        rotation.get(), holeDiameter.get())));
+    }
+
+    Rule TemplateCall(final Var<Aperture> result, final Var<String> identifier) {
+        Var<String> macroName = new Var<>();
+        ArrayList<String> parameters = new ArrayList<>();
+        Var<String> parameter = new Var<>() {
+            @Override
+            public boolean exitFrame() {
+                // TODO: Determine if this actually works to load up the parameters in the proper order...
+                parameters.add(get());
+                return super.exitFrame();
+            }
+        };
+
+        return Sequence(Name(macroName),
+                Optional(Ch(','), Decimal(parameter), ZeroOrMore(Ch('X'), Decimal(parameter))),
+                result.set(new TemplateAperture(identifier.get(), macroName.get(), parameters)));
     }
 
 
     Rule AM() {
+        Var<String> macroName = new Var<>();
         return Sequence(
                 String("%AM"),
-                Name(),
+                Name(macroName),
                 Ch('*'),
                 MacroBody(),
                 Ch('%')
@@ -521,10 +572,11 @@ public class GerberParser extends BaseParser<Object> {
         return Sequence(Sequence("D", ZeroOrMore("0"), CharRange('1', '9'), OneOrMore(Digit())), identifier.set(match()));
     }
 
-    Rule Name() {
+    Rule Name(final Var<String> result) {
         return Sequence(
                 AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$"),
-                ZeroOrMore(AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
+                ZeroOrMore(AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")),
+                result.set(match())
         );
     }
 

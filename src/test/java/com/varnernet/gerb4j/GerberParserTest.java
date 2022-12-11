@@ -167,7 +167,9 @@ public class GerberParserTest {
         };
 
         for (String i : input) {
-            parseAs(i, Parboiled.createParser(GerberParser.class).UnsignedDecimal());
+            Var<String> result = new Var<>();
+            parseAs(i, Parboiled.createParser(GerberParser.class).UnsignedDecimal(result));
+            assertEquals(i, result.get());
         }
     }
 

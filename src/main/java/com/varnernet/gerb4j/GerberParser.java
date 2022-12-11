@@ -3,15 +3,11 @@ package com.varnernet.gerb4j;
 import org.parboiled.Action;
 import org.parboiled.BaseParser;
 import org.parboiled.Context;
-import org.parboiled.MatcherContext;
 import org.parboiled.Rule;
 import org.parboiled.annotations.BuildParseTree;
-import org.parboiled.matchers.CustomMatcher;
-import org.parboiled.support.Chars;
 import org.parboiled.support.Var;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 
 /**
  * Basic Rules of the design of the GerberParser:
@@ -84,6 +80,11 @@ public class GerberParser extends BaseParser<Object> {
         return Sequence(Sequence(CharRange('1', '6'), CharRange('5', '6')), push(match()));
     }
 
+    /**
+     * Mode command. Sets the file to either metric or imperial.
+     *
+     * @return
+     */
     Rule MO() {
         Var<GerberContext> gerber = new Var<>();
         return Sequence(
@@ -105,27 +106,49 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
+    /**
+     * Operation D01
+     * Linear or circular line segment by plotting from the current point to the coordinate pair in the command.
+     */
     Rule D01() {
+        // TODO: Handle Flashing State
+        Var<Integer> xDest = new Var<>();
+        Var<Integer> yDest = new Var<>();
+        Var<Integer> xOffset = new Var<>();
+        Var<Integer> yOffset = new Var<>();
         return Sequence(
-                Optional(String("X"), Integer()),
-                Optional(String("Y"), Integer()),
-                Optional(String("I"), Integer(), String("J"), Integer()),
+                Optional(String("X"), Integer(xDest)),
+                Optional(String("Y"), Integer(yDest)),
+                Optional(String("I"), Integer(xOffset), String("J"), Integer(yOffset)),
                 String("D01*")
         );
     }
 
+    /**
+     * Moves the current point to the coordinate pair. No graphical object is created.
+     */
     Rule D02() {
+        // TODO: Handle Flashing State
+        Var<Integer> xDest = new Var<>();
+        Var<Integer> yDest = new Var<>();
         return Sequence(
-                Optional(String("X"), Integer()),
-                Optional(String("Y"), Integer()),
+                Optional(String("X"), Integer(xDest)),
+                Optional(String("Y"), Integer(yDest)),
                 String("D02*")
         );
     }
 
+    /**
+     * Creates a flash object by flashing the current aperture.
+     * The origin of the aperture is positioned at the specified coordinate pair.
+     */
     Rule D03() {
+        // TODO: Handle Flashing State
+        Var<Integer> xDest = new Var<>();
+        Var<Integer> yDest = new Var<>();
         return Sequence(
-                Optional(String("X"), Integer()),
-                Optional(String("Y"), Integer()),
+                Optional(String("X"), Integer(xDest)),
+                Optional(String("Y"), Integer(yDest)),
                 String("D03*")
         );
     }
@@ -146,13 +169,23 @@ public class GerberParser extends BaseParser<Object> {
         return String("G75*");
     }
 
+    /**
+     * Set Current Aperture
+     *
+     * In an actual Gerber plot situation, this would be used to select the current aperture to flash to the context.
+     * TODO: Handle flashing.
+     *
+     * @return
+     */
     Rule Dnn() {
         Var<String> identifier = new Var();
         return Sequence(ApertureIdentifier(identifier), String("*"));
     }
 
     Rule G04() {
-        return Sequence(String("G04"), AString(), String("*"));
+        Var<String> comment = new Var<>();
+        // TDOO: Determine what to do with comments
+        return Sequence(String("G04"), AString(comment), String("*"));
     }
 
     Rule M02() {
@@ -321,13 +354,13 @@ public class GerberParser extends BaseParser<Object> {
 
     Rule Primitive() {
         return FirstOf(
-                Sequence(Ch('0'), AString(), Ch('*')),
-                Sequence(Ch('1'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Optional(Ch(','), Expr()), Ch('*')),
-                Sequence(String("20"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')),
-                Sequence(String("21"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')),
-                Sequence(Ch('4'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), OneOrMore(Ch(','), Expr(), Ch(','), Expr()), Ch(','), Expr(), Ch('*')),
-                Sequence(Ch('5'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')),
-                Sequence(Ch('7'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*'))
+                Sequence(Ch('0'), AString(new Var<>()), Ch('*')), // comment
+                Sequence(Ch('1'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Optional(Ch(','), Expr()), Ch('*')), // circle
+                Sequence(String("20"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // vector line
+                Sequence(String("21"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // center line
+                Sequence(Ch('4'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), OneOrMore(Ch(','), Expr(), Ch(','), Expr()), Ch(','), Expr(), Ch('*')), // outline
+                Sequence(Ch('5'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // polygon
+                Sequence(Ch('7'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')) // thermal
         );
     }
 
@@ -365,8 +398,9 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule Factor() {
+        // TODO: Handle Variables
         return FirstOf(
-                UnsignedDecimal(),
+                UnsignedDecimal(new Var<>()),
                 MacroVariable(),
                 Sequence(Ch('('), Expr(), Ch(')'))
         );
@@ -411,8 +445,9 @@ public class GerberParser extends BaseParser<Object> {
      * @return
      */
     Rule SROpen() {
-        return Sequence(String("%SR"), Ch('X'), PositiveInteger(),
-                Ch('Y'), PositiveInteger(),
+        // TDOO: Cleanup var usage.
+        return Sequence(String("%SR"), Ch('X'), PositiveInteger(new Var<>()),
+                Ch('Y'), PositiveInteger(new Var<>()),
                 Ch('I'), Decimal(new Var<>()),
                 Ch('J'), Decimal(new Var<>()),
                 String("*%"));
@@ -538,21 +573,23 @@ public class GerberParser extends BaseParser<Object> {
     }
 */
 
-    Rule PositiveInteger() {
-        return OneOrMore(Digit());
+    Rule PositiveInteger(final Var<Integer> result) {
+        return Sequence(OneOrMore(Digit()), result.set(Integer.parseInt(match())));
     }
 
-    Rule Integer() {
-        return Sequence(Optional(AnyOf("+-")), OneOrMore(Digit()));
+    Rule Integer(final Var<Integer> result) {
+        return Sequence(Optional(AnyOf("+-")), OneOrMore(Digit()), result.set(Integer.parseInt(match())));
     }
 
-    Rule UnsignedDecimal() {
-        return FirstOf(
-                // Digit preceding decimal and digits after.
-                Sequence(OneOrMore(Digit()), Optional(".", ZeroOrMore(Digit()))),
-                // Decimal then digits after.
-                Sequence(".", OneOrMore(Digit()))
-        );
+    Rule UnsignedDecimal(Var<String> result) {
+        return Sequence(
+                FirstOf(
+                    // Digit preceding decimal and digits after.
+                    Sequence(OneOrMore(Digit()), Optional(".", ZeroOrMore(Digit()))),
+                    // Decimal then digits after.
+                    Sequence(".", OneOrMore(Digit()))
+                ),
+                result.set(match()));
     }
 
     Rule Decimal(Var<String> result) {
@@ -587,67 +624,12 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
-    Rule AString() {
-        return ZeroOrMore(new AnyExceptMatcher(new char[]{'*', '%'}));
+    Rule AString(Var<String> result) {
+        return Sequence(ZeroOrMore(new AnyExceptMatcher(new char[]{'*', '%'})), result.set(match()));
     }
 
     Rule AField() {
         return ZeroOrMore(new AnyExceptMatcher(new char[]{'*', '%', ','}));
-    }
-
-    /**
-     * A matcher that will match any character except those provided
-     */
-    private class AnyExceptMatcher extends CustomMatcher {
-        private final char[] excludes;
-
-        public AnyExceptMatcher(char[] excludes) {
-            super("ANYBUT");
-            this.excludes = excludes;
-            Arrays.sort(this.excludes);
-        }
-
-        @Override
-        public <V> boolean match(MatcherContext<V> context) {
-            switch (context.getCurrentChar()) {
-                case Chars.DEL_ERROR:
-                case Chars.INS_ERROR:
-                case Chars.RESYNC:
-                case Chars.RESYNC_START:
-                case Chars.RESYNC_END:
-                case Chars.RESYNC_EOI:
-                case Chars.EOI:
-                    return false;
-            }
-
-            if (Arrays.binarySearch(excludes, context.getCurrentChar()) >= 0) {
-                return false;
-            }
-
-            context.advanceIndex(1);
-            context.createNode();
-            return true;
-        }
-
-        @Override
-        public boolean isSingleCharMatcher() {
-            return false;
-        }
-
-        @Override
-        public boolean canMatchEmpty() {
-            return true;
-        }
-
-        @Override
-        public boolean isStarterChar(char c) {
-            return Arrays.binarySearch(excludes, c) == -1;
-        }
-
-        @Override
-        public char getStarterChar() {
-            return ' ';
-        }
     }
 
     public boolean replaceTop(final Object v) {

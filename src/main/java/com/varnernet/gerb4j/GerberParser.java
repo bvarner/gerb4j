@@ -184,15 +184,26 @@ public class GerberParser extends BaseParser<Object> {
 
     Rule G04() {
         Var<String> comment = new Var<>();
-        // TDOO: Determine what to do with comments
+        // TODO: Determine what to do with comments
         return Sequence(String("G04"), AString(comment), String("*"));
     }
 
+    /**
+     * End Of File
+     *
+     * @return
+     */
     Rule M02() {
         return String("M02*");
     }
 
+    /**
+     * Load Polarity Aperture Transformation
+     *
+     * @return
+     */
     Rule LP() {
+        // TODO: Handle Flashing
         return Sequence(
                 String("%LP"),
                 FirstOf(String("C"),
@@ -201,7 +212,13 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
+    /**
+     * Load Mirroring Aperture Transformation
+     *
+     * @return
+     */
     Rule LM() {
+        // TODO: Handle Flashing
         return Sequence(
                 String("%LM"),
                 FirstOf(
@@ -220,6 +237,7 @@ public class GerberParser extends BaseParser<Object> {
      * @return
      */
     Rule LR() {
+        // TODO: Handle Flashing
         Var<String> rotationAngle = new Var<>();
         return Sequence(
                 String("%LR"),
@@ -234,6 +252,7 @@ public class GerberParser extends BaseParser<Object> {
      * @return
      */
     Rule LS() {
+        // TODO: Handle Flashing
         Var<String> scalingFactor = new Var<>();
         return Sequence(
                 String("%LS"),
@@ -244,7 +263,7 @@ public class GerberParser extends BaseParser<Object> {
 
     /**
      * The AD command creates an aperture, attaches the aperture attributes at that moment in the
-     * attribute dictionary to it and adds it to the apertures dictionary.
+     * attribute dictionary to it and adds it to the aperture dictionary.
      */
     Rule AD() {
         Var<GerberContext> gerber = new Var<>();

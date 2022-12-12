@@ -1,5 +1,4 @@
 # gerb4j - A Gerber X2 & X3 library for Java
-
 A standards-compliant library for interacting with [Gerber (RS-274X) X2 and X3 format](https://www.ucamco.com/en/guest/downloads/gerber-format) files, written in Java.
 
 ## Current status
@@ -11,7 +10,7 @@ A standards-compliant library for interacting with [Gerber (RS-274X) X2 and X3 f
     * Capable of rendering a Gerber to a Java2D Graphics context.
 
 ## Project History
-In my efforts to excell in at-home PCB fabrication with a home-built CNC mill I have had the overwhealming feeling that the majority of the F/OSS software which exists in this space is of sub-par quality.
+In my efforts to excel in at-home PCB fabrication with a home-built CNC mill I have had the overwhealm feeling that the majority of the F/OSS software which exists in this space is of sub-par quality.
 
 My Analysis of this predicament is based upon several projects. My observations are as follows:
 
@@ -25,7 +24,7 @@ Ultimately my conclusion can be summed up thusly: I do not want to fight someone
 
 After attempting to make several pull requests and improvements to 'swiss army chain-saw' style projects that try to be 'everything in one place' and manage to be almost as good as mediocre at nearly everything, I decided it was time to apply some discipline best practices to the problem space with my own sense of flair.
 
-Being most familliar with GUI / Graphics programming in a cross-platform setting with Java, and knowing the toolsets and ways to apply best practices to the development process in that ecosystem, I set to solve my problems one functionality domain at a time.
+Being most familiar with GUI / Graphics programming in a cross-platform setting with Java, and knowing the toolsets and ways to apply best practices to the development process in that ecosystem, I set to solve my problems one functionality domain at a time.
 
 The first problem for any software in the PCB space is being able to read / render / and interact with a Gerber file. So here we start.
 

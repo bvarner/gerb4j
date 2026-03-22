@@ -67,6 +67,10 @@ public class GerberContext {
         this.scaling = factor;
     }
 
+    public void setPolarity(final Polarity polarity) {
+        this.polarity = polarity;
+    }
+
     public Mirror getMirroring() {
         return mirroring;
     }
@@ -77,6 +81,10 @@ public class GerberContext {
 
     public Double getScaling() {
         return scaling;
+    }
+
+    public Polarity getPolarity() {
+        return polarity;
     }
 
 

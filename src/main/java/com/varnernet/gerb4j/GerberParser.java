@@ -200,16 +200,30 @@ public class GerberParser extends BaseParser<Object> {
 
     /**
      * Load Polarity Aperture Transformation
+     * Sets the polarity mode for subsequent apertures and operations.
      *
      * @return
      */
     Rule LP() {
-        // TODO: Handle Flashing
+        Var<GerberContext> gerber = new Var<>();
+        Var<String> polarityCode = new Var<>();
         return Sequence(
+                gerber.set((GerberContext) pop()),
                 String("%LP"),
-                FirstOf(String("C"),
-                        String("D")),
-                String("*%")
+                FirstOf(
+                        String("C"),
+                        String("D")
+                ),
+                polarityCode.set(match()),
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        gerber.get().setPolarity(Polarity.fromCode(polarityCode.get()));
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
 

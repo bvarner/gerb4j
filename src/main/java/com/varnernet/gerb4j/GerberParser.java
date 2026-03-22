@@ -215,50 +215,82 @@ public class GerberParser extends BaseParser<Object> {
 
     /**
      * Load Mirroring Aperture Transformation
+     * Sets the mirroring mode for subsequent apertures and operations.
      *
      * @return
      */
     Rule LM() {
-        // TODO: Handle Flashing
+        Var<GerberContext> gerber = new Var<>();
+        Var<String> mirrorCode = new Var<>();
         return Sequence(
+                gerber.set((GerberContext) pop()),
                 String("%LM"),
                 FirstOf(
-                        String("N"),
                         String("XY"),
-                        String("Y"),
-                        String("X")
+                        String("N"),
+                        String("X"),
+                        String("Y")
                 ),
-                String("*%")
+                mirrorCode.set(match()),
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        gerber.get().setMirroring(Mirror.fromCode(mirrorCode.get()));
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
 
     /**
      * Load rotation (rotation angle)
+     * Sets the rotation angle in degrees for subsequent apertures and operations.
      *
      * @return
      */
     Rule LR() {
-        // TODO: Handle Flashing
+        Var<GerberContext> gerber = new Var<>();
         Var<String> rotationAngle = new Var<>();
         return Sequence(
+                gerber.set((GerberContext) pop()),
                 String("%LR"),
                 Decimal(rotationAngle),
-                String("*%")
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        gerber.get().setRotation(Double.parseDouble(rotationAngle.get()));
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
 
     /**
      * Load scaling (scaling factor)
+     * Sets the scaling factor for subsequent apertures and operations.
      *
      * @return
      */
     Rule LS() {
-        // TODO: Handle Flashing
+        Var<GerberContext> gerber = new Var<>();
         Var<String> scalingFactor = new Var<>();
         return Sequence(
+                gerber.set((GerberContext) pop()),
                 String("%LS"),
                 Decimal(scalingFactor),
-                String("*%")
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        gerber.get().setScaling(Double.parseDouble(scalingFactor.get()));
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
 

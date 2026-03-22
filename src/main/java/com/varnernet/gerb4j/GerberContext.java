@@ -12,9 +12,9 @@ public class GerberContext {
     Object plotState;
 
     Polarity polarity;
-    Object mirroring;
-    Object rotation;
-    Object scaling;
+    Mirror mirroring;
+    Double rotation;
+    Double scaling;
 
     HashMap<String, Aperture> apertureDictionary;
 
@@ -35,9 +35,9 @@ public class GerberContext {
         this.currentAperture = null;
         this.plotState = null;
         this.polarity = Polarity.DARK;
-        this.mirroring = null; // TODO: NO Mirror
-        this.rotation = null; // TODO: No rotation
-        this.scaling = null; // TODO: No scaling
+        this.mirroring = Mirror.NONE;
+        this.rotation = null;
+        this.scaling = null;
         this.apertureDictionary = new HashMap<>();
     }
 
@@ -53,6 +53,30 @@ public class GerberContext {
             throw new IllegalStateException("FormatSpecification may not be changed once set.");
         }
         this.format = fs;
+    }
+
+    public void setMirroring(final Mirror mirror) {
+        this.mirroring = mirror;
+    }
+
+    public void setRotation(final Double angle) {
+        this.rotation = angle;
+    }
+
+    public void setScaling(final Double factor) {
+        this.scaling = factor;
+    }
+
+    public Mirror getMirroring() {
+        return mirroring;
+    }
+
+    public Double getRotation() {
+        return rotation;
+    }
+
+    public Double getScaling() {
+        return scaling;
     }
 
 

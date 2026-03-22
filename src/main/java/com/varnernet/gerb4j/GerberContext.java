@@ -8,7 +8,7 @@ public class GerberContext {
     FormatSpecification format;
 
     Point2D currentPoint;
-    Object currentAperture;
+    String currentApertureId;
     Object plotState;
 
     Polarity polarity;
@@ -32,7 +32,7 @@ public class GerberContext {
         this.format = null;
         this.unit = null;
         this.currentPoint = null;
-        this.currentAperture = null;
+        this.currentApertureId = null;
         this.plotState = null;
         this.polarity = Polarity.DARK;
         this.mirroring = Mirror.NONE;
@@ -85,6 +85,14 @@ public class GerberContext {
 
     public Polarity getPolarity() {
         return polarity;
+    }
+
+    public void setCurrentApertureId(final String apertureId) {
+        this.currentApertureId = apertureId;
+    }
+
+    public String getCurrentApertureId() {
+        return currentApertureId;
     }
 
 

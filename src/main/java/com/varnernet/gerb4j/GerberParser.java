@@ -173,14 +173,29 @@ public class GerberParser extends BaseParser<Object> {
     /**
      * Set Current Aperture
      *
-     * In an actual Gerber plot situation, this would be used to select the current aperture to flash to the context.
-     * TODO: Handle flashing.
+     * Selects the aperture to use for subsequent drawing operations.
+     * The aperture must have been previously defined with an AD command.
      *
      * @return
      */
     Rule Dnn() {
-        Var<String> identifier = new Var();
-        return Sequence(ApertureIdentifier(identifier), String("*"));
+        Var<GerberContext> gerber = new Var<>();
+        Var<String> identifier = new Var<>();
+        return Sequence(
+                gerber.set((GerberContext) pop()),
+                ApertureIdentifier(identifier),
+                String("*"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        // ApertureIdentifier includes the "D" prefix, so strip it
+                        String id = identifier.get().substring(1);
+                        gerber.get().setCurrentApertureId(id);
+                        return true;
+                    }
+                },
+                push(gerber.get())
+        );
     }
 
     Rule G04() {

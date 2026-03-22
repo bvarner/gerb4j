@@ -8,6 +8,7 @@ import org.parboiled.annotations.BuildParseTree;
 import org.parboiled.support.Var;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Basic Rules of the design of the GerberParser:
@@ -332,19 +333,11 @@ public class GerberParser extends BaseParser<Object> {
 
     Rule TemplateCall(final Var<Aperture> result, final Var<String> identifier) {
         Var<String> macroName = new Var<>();
-        ArrayList<String> parameters = new ArrayList<>();
-        Var<String> parameter = new Var<>() {
-            @Override
-            public boolean exitFrame() {
-                // TODO: Determine if this actually works to load up the parameters in the proper order...
-                parameters.add(get());
-                return super.exitFrame();
-            }
-        };
+        Var<List<String>> parameters = new Var<>(new ArrayList<>());
 
         return Sequence(Name(macroName),
-                Optional(Ch(','), Decimal(parameter), ZeroOrMore(Ch('X'), Decimal(parameter))),
-                result.set(new TemplateAperture(identifier.get(), macroName.get(), parameters)));
+                Optional(Ch(','), AppendDecimalToList(parameters), ZeroOrMore(Ch('X'), AppendDecimalToList(parameters))),
+                result.set(new TemplateAperture(identifier.get(), macroName.get(), parameters.get())));
     }
 
 
@@ -611,6 +604,11 @@ public class GerberParser extends BaseParser<Object> {
                 result.set(match()));
     }
 
+    Rule AppendDecimalToList(Var<List<String>> results) {
+        Var<String> result = new Var<>();
+        return Sequence(Decimal(result), results.get().add(result.get()));
+    }
+
     Rule Decimal(Var<String> result) {
         return Sequence(
                 Optional(AnyOf("+-")),
@@ -630,8 +628,9 @@ public class GerberParser extends BaseParser<Object> {
 
     Rule Name(final Var<String> result) {
         return Sequence(
-                AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$"),
-                ZeroOrMore(AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")),
+                Sequence(
+                    AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$"),
+                    ZeroOrMore(AnyOf("._abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))),
                 result.set(match())
         );
     }

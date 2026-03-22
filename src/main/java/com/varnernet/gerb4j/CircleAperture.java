@@ -1,13 +1,21 @@
 package com.varnernet.gerb4j;
 
+import java.awt.geom.Point2D;
+
 public class CircleAperture extends Aperture {
-    private final String diameter;
-    private final String holeDiameter;
+    private final Double diameter;
+    private final Double holeDiameter;
 
     public CircleAperture(final String id, final String diameter, final String holeDiameter) {
         super(id);
-        this.diameter = diameter;
-        this.holeDiameter = holeDiameter;
+        this.diameter = Double.parseDouble(diameter);
+        if (null == holeDiameter) {
+            this.holeDiameter = 0d;
+        } else {
+            this.holeDiameter = Double.parseDouble(holeDiameter);
+        }
+        this.setOrigin(new Point2D.Double(this.diameter / 2, this.diameter / 2));
     }
+
 
 }

@@ -18,8 +18,6 @@ public class GerberContext {
 
     HashMap<String, Aperture> apertureDictionary;
 
-    boolean inRegion = false;
-
     @Override
     public int hashCode() {
         return super.hashCode();
@@ -56,4 +54,7 @@ public class GerberContext {
         }
         this.format = fs;
     }
+
+
+
 }

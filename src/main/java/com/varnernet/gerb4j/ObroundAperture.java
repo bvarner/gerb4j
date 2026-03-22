@@ -1,15 +1,22 @@
 package com.varnernet.gerb4j;
 
+import java.awt.geom.Point2D;
+
 public class ObroundAperture extends Aperture {
-    private final String xSize;
-    private final String ySize;
-    private final String holeDiameter;
+    private final Double xSize;
+    private final Double ySize;
+    private final Double holeDiameter;
 
     public ObroundAperture(final String id, final String xSize, final String ySize, final String holeDiameter) {
         super(id);
-        this.xSize = xSize;
-        this.ySize = ySize;
-        this.holeDiameter = holeDiameter;
+        this.xSize = Double.parseDouble(xSize);
+        this.ySize = Double.parseDouble(ySize);
+        if (null == holeDiameter) {
+            this.holeDiameter = 0d;
+        } else {
+            this.holeDiameter = Double.parseDouble(holeDiameter);
+        }
+        this.setOrigin(new Point2D.Double(this.xSize / 2, this.ySize / 2));
     }
 
 }

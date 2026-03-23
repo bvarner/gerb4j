@@ -12,7 +12,17 @@ public class TemplateAperture extends Aperture {
         this.parameters = parameters;
 
         // TODO: Handle origins for blocks and template apertures.
-        // For template apertures, it looks like it's the geometric center of the bounds of the template primitives?
-        // But that doesn't make sense. Something tells me template apertures may be fairly ... rare?
+        // For template apertures, the origin (0,0) would be calculated based on the geometric center
+        // of the expanded macro primitives with the given parameters substituted.
+        // Since macro primitives are complex, origin calculation requires evaluating the macro expression
+        // with substituted parameters and computing the bounding box of all resulting geometric shapes.
+    }
+
+    public String getTemplateName() {
+        return templateName;
+    }
+
+    public List<String> getParameters() {
+        return parameters;
     }
 }

@@ -95,6 +95,15 @@ public class GerberContext {
         return currentApertureId;
     }
 
+    public Point2D getCurrentPoint() {
+        return currentPoint != null ? (Point2D) currentPoint.clone() : null;
+    }
 
-
+    public void setCurrentPoint(final double x, final double y) {
+        if (this.currentPoint == null) {
+            this.currentPoint = new Point2D.Double(x, y);
+        } else {
+            this.currentPoint.setLocation(x, y);
+        }
+    }
 }

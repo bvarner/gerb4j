@@ -25,12 +25,22 @@ import java.util.Map;
 public class MacroDefinition {
     private final String name;
     private final List<String> primitives;
-    private final Map<Integer, String> variableExpressions;  // $1 → expression
+    private final Map<Integer, String> variableExpressions;
+    private final MacroExpressionEvaluator expressionEvaluator;
     
     public MacroDefinition(String name) {
+        this(name, MacroExpressionEvaluator.DEFAULT);
+    }
+    
+    /**
+     * Constructor with dependency injection for expression evaluator
+     * Allows testing with custom evaluators
+     */
+    public MacroDefinition(String name, MacroExpressionEvaluator evaluator) {
         this.name = name;
         this.primitives = new ArrayList<>();
         this.variableExpressions = new HashMap<>();
+        this.expressionEvaluator = evaluator;
     }
     
     /**
@@ -92,7 +102,7 @@ public class MacroDefinition {
             int varNumber = entry.getKey();
             String expression = entry.getValue();
             try {
-                double value = MacroExpressionEvaluator.evaluate(expression, parameters);
+                double value = expressionEvaluator.evaluate(expression, parameters);
                 evaluatedVariables.put(varNumber, value);
             } catch (Exception e) {
                 throw new IllegalArgumentException(
@@ -104,4 +114,3 @@ public class MacroDefinition {
         return evaluatedVariables;
     }
 }
-

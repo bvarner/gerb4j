@@ -12,6 +12,8 @@ import static org.junit.Assert.*;
  * Tests macro expression evaluation with variable substitution.
  */
 public class MacroExpressionEvaluatorTest {
+    
+    private static final MacroExpressionEvaluator evaluator = MacroExpressionEvaluator.DEFAULT;
 
     /**
      * Test: Simple variable substitution
@@ -20,7 +22,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testSimpleVariable() {
         List<String> params = Arrays.asList("0.1");
-        double result = MacroExpressionEvaluator.evaluate("$1", params);
+        double result = evaluator.evaluate("$1", params);
         assertEquals("Simple variable substitution", 0.1, result, 0.0001);
     }
 
@@ -31,7 +33,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testAddition() {
         List<String> params = Arrays.asList("0.1", "0.05");
-        double result = MacroExpressionEvaluator.evaluate("$1+$2", params);
+        double result = evaluator.evaluate("$1+$2", params);
         assertEquals("Addition", 0.15, result, 0.0001);
     }
 
@@ -42,7 +44,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testSubtraction() {
         List<String> params = Arrays.asList("0.1", "0.02");
-        double result = MacroExpressionEvaluator.evaluate("$1-$2", params);
+        double result = evaluator.evaluate("$1-$2", params);
         assertEquals("Subtraction", 0.08, result, 0.0001);
     }
 
@@ -53,7 +55,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testMultiplicationWithX() {
         List<String> params = Arrays.asList("2.0", "3.0");
-        double result = MacroExpressionEvaluator.evaluate("$1x$2", params);
+        double result = evaluator.evaluate("$1x$2", params);
         assertEquals("Multiplication with 'x'", 6.0, result, 0.0001);
     }
 
@@ -64,7 +66,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testMultiplicationWithAsterisk() {
         List<String> params = Arrays.asList("2.0", "3.0");
-        double result = MacroExpressionEvaluator.evaluate("$1*$2", params);
+        double result = evaluator.evaluate("$1*$2", params);
         assertEquals("Multiplication with '*'", 6.0, result, 0.0001);
     }
 
@@ -75,7 +77,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testDivision() {
         List<String> params = Arrays.asList("1.0", "2.0");
-        double result = MacroExpressionEvaluator.evaluate("$1/$2", params);
+        double result = evaluator.evaluate("$1/$2", params);
         assertEquals("Division", 0.5, result, 0.0001);
     }
 
@@ -87,7 +89,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testPrecedenceMultiplicationBeforeAddition() {
         List<String> params = Arrays.asList("1.0", "2.0", "3.0");
-        double result = MacroExpressionEvaluator.evaluate("$1+$2*$3", params);
+        double result = evaluator.evaluate("$1+$2*$3", params);
         assertEquals("Precedence: * before +", 7.0, result, 0.0001);
     }
 
@@ -99,7 +101,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testPrecedenceDivisionBeforeSubtraction() {
         List<String> params = Arrays.asList("1.0", "2.0", "4.0");
-        double result = MacroExpressionEvaluator.evaluate("$1-$2/$3", params);
+        double result = evaluator.evaluate("$1-$2/$3", params);
         assertEquals("Precedence: / before -", 0.5, result, 0.0001);
     }
 
@@ -111,7 +113,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testComplexExpression() {
         List<String> params = Arrays.asList("0.1", "0.05", "0.02");
-        double result = MacroExpressionEvaluator.evaluate("$1/2-$3", params);
+        double result = evaluator.evaluate("$1/2-$3", params);
         assertEquals("Complex: $1/2-$3", 0.03, result, 0.0001);
     }
 
@@ -124,7 +126,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testUcamcoBoxRMacro() {
         List<String> params = Arrays.asList("0.1", "0.05", "0.02", "0.0");
-        double result = MacroExpressionEvaluator.evaluate("$1/2-$3", params);
+        double result = evaluator.evaluate("$1/2-$3", params);
         assertEquals("BOXR macro: $1/2-$3", 0.03, result, 0.0001);
     }
 
@@ -136,7 +138,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testUcamcoBoxRMacroVariable6() {
         List<String> params = Arrays.asList("0.1", "0.05", "0.02", "0.0");
-        double result = MacroExpressionEvaluator.evaluate("-$3+$2/2", params);
+        double result = evaluator.evaluate("-$3+$2/2", params);
         assertEquals("BOXR macro: -$3+$2/2", 0.005, result, 0.0001);
     }
 
@@ -148,7 +150,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testNegativeNumber() {
         List<String> params = Arrays.asList("0.1", "0.05", "0.02");
-        double result = MacroExpressionEvaluator.evaluate("-$3+$2", params);
+        double result = evaluator.evaluate("-$3+$2", params);
         assertEquals("With negative: -$3+$2", 0.03, result, 0.0001);
     }
 
@@ -159,7 +161,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testMultipleAdditions() {
         List<String> params = Arrays.asList("1.0", "2.0", "3.0");
-        double result = MacroExpressionEvaluator.evaluate("$1+$2+$3", params);
+        double result = evaluator.evaluate("$1+$2+$3", params);
         assertEquals("Multiple additions", 6.0, result, 0.0001);
     }
 
@@ -170,7 +172,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testExpressionWithWhitespace() {
         List<String> params = Arrays.asList("1.0", "2.0");
-        double result = MacroExpressionEvaluator.evaluate("$1 + $2", params);
+        double result = evaluator.evaluate("$1 + $2", params);
         assertEquals("With whitespace", 3.0, result, 0.0001);
     }
 
@@ -181,7 +183,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testDecimalParameters() {
         List<String> params = Arrays.asList("1.5", "2.5");
-        double result = MacroExpressionEvaluator.evaluate("$1*$2", params);
+        double result = evaluator.evaluate("$1*$2", params);
         assertEquals("Decimal parameters", 3.75, result, 0.0001);
     }
 
@@ -191,7 +193,7 @@ public class MacroExpressionEvaluatorTest {
     @Test(expected = IllegalArgumentException.class)
     public void testUndefinedVariable() {
         List<String> params = Arrays.asList("0.1");
-        MacroExpressionEvaluator.evaluate("$2", params); // $2 doesn't exist
+        evaluator.evaluate("$2", params); // $2 doesn't exist
     }
 
     /**
@@ -200,7 +202,7 @@ public class MacroExpressionEvaluatorTest {
     @Test(expected = IllegalArgumentException.class)
     public void testDivisionByZero() {
         List<String> params = Arrays.asList("1.0", "0.0");
-        MacroExpressionEvaluator.evaluate("$1/$2", params);
+        evaluator.evaluate("$1/$2", params);
     }
 
     /**
@@ -210,7 +212,7 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testLiteralNumbers() {
         List<String> params = Arrays.asList();
-        double result = MacroExpressionEvaluator.evaluate("1.0+2.0", params);
+        double result = evaluator.evaluate("1.0+2.0", params);
         assertEquals("Literal numbers", 3.0, result, 0.0001);
     }
 
@@ -221,10 +223,8 @@ public class MacroExpressionEvaluatorTest {
     @Test
     public void testMixedLiteralAndVariable() {
         List<String> params = Arrays.asList("3.0");
-        double result = MacroExpressionEvaluator.evaluate("2.0*$1", params);
+        double result = evaluator.evaluate("2.0*$1", params);
         assertEquals("Literal and variable", 6.0, result, 0.0001);
     }
 }
-
-
 

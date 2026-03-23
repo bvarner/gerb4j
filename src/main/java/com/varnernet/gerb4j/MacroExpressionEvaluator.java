@@ -8,9 +8,17 @@ import java.util.regex.Pattern;
  * Evaluates arithmetic expressions in Gerber aperture macros.
  * Supports variable substitution ($1-$9) and arithmetic operations (+, -, x, /).
  * Follows standard operator precedence: multiplication/division before addition/subtraction.
+ * 
+ * This is a service class that can be dependency-injected.
+ * Provides a static DEFAULT instance for convenience.
  */
 public class MacroExpressionEvaluator {
     private static final Pattern VARIABLE_PATTERN = Pattern.compile("\\$(\\d+)");
+    
+    /**
+     * Default instance for convenience
+     */
+    public static final MacroExpressionEvaluator DEFAULT = new MacroExpressionEvaluator();
     
     /**
      * Evaluates a macro expression with variable substitution.
@@ -18,15 +26,12 @@ public class MacroExpressionEvaluator {
      * @param parameters List of parameter values (1-indexed: $1 = parameters.get(0))
      * @return The evaluated double result
      */
-    public static double evaluate(String expression, List<String> parameters) {
+    public double evaluate(String expression, List<String> parameters) {
         if (expression == null || expression.isEmpty()) {
             throw new IllegalArgumentException("Expression cannot be null or empty");
         }
         
-        // Substitute variables with actual values
         String expanded = substituteVariables(expression, parameters);
-        
-        // Parse and evaluate using recursive descent parser
         try {
             ExpressionParser parser = new ExpressionParser(expanded);
             return parser.parseExpression();
@@ -38,7 +43,7 @@ public class MacroExpressionEvaluator {
     /**
      * Substitutes macro variables ($1, $2, etc.) with their numeric values.
      */
-    private static String substituteVariables(String expression, List<String> parameters) {
+    protected String substituteVariables(String expression, List<String> parameters) {
         StringBuffer sb = new StringBuffer();
         Matcher matcher = VARIABLE_PATTERN.matcher(expression);
         
@@ -48,7 +53,7 @@ public class MacroExpressionEvaluator {
                 throw new IllegalArgumentException(
                     String.format("Variable $%d not defined", varNumber));
             }
-            String value = parameters.get(varNumber - 1);  // 1-indexed to 0-indexed
+            String value = parameters.get(varNumber - 1);
             matcher.appendReplacement(sb, Matcher.quoteReplacement(value));
         }
         matcher.appendTail(sb);
@@ -57,11 +62,9 @@ public class MacroExpressionEvaluator {
     
     /**
      * Recursive descent parser for arithmetic expressions.
-     * Handles operator precedence correctly:
-     * - Lowest: + -
-     * - Highest: * / (and x for multiplication)
+     * Protected so it can be customized in subclasses if needed.
      */
-    private static class ExpressionParser {
+    protected class ExpressionParser {
         private String input;
         private int pos = 0;
         
@@ -199,6 +202,8 @@ public class MacroExpressionEvaluator {
         }
     }
 }
+
+
 
 
 

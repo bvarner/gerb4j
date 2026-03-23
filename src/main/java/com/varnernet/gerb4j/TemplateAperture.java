@@ -10,11 +10,25 @@ public class TemplateAperture extends Aperture {
     private final List<String> parameters;
     private Map<Integer, Double> evaluatedVariables;
     private MacroDefinition macro;
+    private ApertureOriginCalculator originCalculator;
 
     public TemplateAperture(final String id, final String templateName, final List<String> parameters) {
+        this(id, templateName, parameters, ApertureOriginCalculator.DEFAULT);
+    }
+
+    /**
+     * Constructor with dependency injection for calculator
+     * Allows testing with mock calculators
+     */
+    public TemplateAperture(
+            final String id,
+            final String templateName,
+            final List<String> parameters,
+            final ApertureOriginCalculator originCalculator) {
         super(id);
         this.templateName = templateName;
         this.parameters = parameters;
+        this.originCalculator = originCalculator;
         this.evaluatedVariables = new HashMap<>();
     }
 
@@ -50,8 +64,8 @@ public class TemplateAperture extends Aperture {
      * Recalculates the aperture origin based on macro primitives and evaluated variables
      */
     private void recalculateOrigin() {
-        if (macro != null && !evaluatedVariables.isEmpty()) {
-            Point2D.Double calculatedOrigin = (Point2D.Double) ApertureOriginCalculator.calculateOrigin(
+        if (macro != null && !evaluatedVariables.isEmpty() && originCalculator != null) {
+            Point2D.Double calculatedOrigin = (Point2D.Double) originCalculator.calculateOrigin(
                 macro, 
                 evaluatedVariables, 
                 parameters
@@ -77,5 +91,3 @@ public class TemplateAperture extends Aperture {
         return evaluatedVariables.get(variableNumber);
     }
 }
-
-

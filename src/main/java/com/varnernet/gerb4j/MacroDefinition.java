@@ -1,0 +1,107 @@
+package com.varnernet.gerb4j;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Represents a Gerber aperture macro definition (AM command).
+ * Stores the macro name, its primitive definitions, and evaluated variables.
+ * 
+ * Example:
+ * %AMBOXR*
+ * 0 Rectangle with Rounded corners*
+ * $5=$1/2-$3*
+ * $6=-$3+$2/2*
+ * 21,1,$1,$2-$7,0,0,$4*
+ * 1,1,$7,$5,$6,$4*
+ * *%
+ * 
+ * When instantiated: %ADD10BOXR,0.1X0.05X0.02X0.0*%
+ * Parameters: [0.1, 0.05, 0.02, 0.0]
+ * Variables: $5, $6, $7 are evaluated with these parameters
+ */
+public class MacroDefinition {
+    private final String name;
+    private final List<String> primitives;
+    private final Map<Integer, String> variableExpressions;  // $1 → expression
+    
+    public MacroDefinition(String name) {
+        this.name = name;
+        this.primitives = new ArrayList<>();
+        this.variableExpressions = new HashMap<>();
+    }
+    
+    /**
+     * Gets the macro name (e.g., "BOXR")
+     */
+    public String getName() {
+        return name;
+    }
+    
+    /**
+     * Gets all primitive definitions (raw strings from macro body)
+     */
+    public List<String> getPrimitives() {
+        return primitives;
+    }
+    
+    /**
+     * Adds a primitive definition to this macro
+     * Examples: "21,1,$1,$2-$7,0,0,$4*", "1,1,$7,$5,$6,$4*"
+     */
+    public void addPrimitive(String primitiveDefinition) {
+        if (primitiveDefinition != null && !primitiveDefinition.isEmpty()) {
+            primitives.add(primitiveDefinition);
+        }
+    }
+    
+    /**
+     * Registers a variable expression (e.g., $5=$1/2-$3)
+     * @param variableNumber The variable number (5 for $5)
+     * @param expression The expression (e.g., "$1/2-$3")
+     */
+    public void addVariableExpression(int variableNumber, String expression) {
+        variableExpressions.put(variableNumber, expression);
+    }
+    
+    /**
+     * Gets the expression for a variable (e.g., get expression for $5)
+     */
+    public String getVariableExpression(int variableNumber) {
+        return variableExpressions.get(variableNumber);
+    }
+    
+    /**
+     * Gets all defined variables
+     */
+    public Map<Integer, String> getVariableExpressions() {
+        return new HashMap<>(variableExpressions);
+    }
+    
+    /**
+     * Evaluates all variables with the given parameters
+     * @param parameters The parameters provided in AD command
+     * @return Map of variable number to evaluated value
+     */
+    public Map<Integer, Double> evaluateVariables(List<String> parameters) {
+        Map<Integer, Double> evaluatedVariables = new HashMap<>();
+        
+        for (Map.Entry<Integer, String> entry : variableExpressions.entrySet()) {
+            int varNumber = entry.getKey();
+            String expression = entry.getValue();
+            try {
+                double value = MacroExpressionEvaluator.evaluate(expression, parameters);
+                evaluatedVariables.put(varNumber, value);
+            } catch (Exception e) {
+                throw new IllegalArgumentException(
+                    String.format("Failed to evaluate $%d in macro %s: %s", 
+                        varNumber, name, e.getMessage()), e);
+            }
+        }
+        
+        return evaluatedVariables;
+    }
+}
+

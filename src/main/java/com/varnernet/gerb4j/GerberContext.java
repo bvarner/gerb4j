@@ -17,6 +17,7 @@ public class GerberContext {
     Double scaling;
 
     HashMap<String, Aperture> apertureDictionary;
+    HashMap<String, MacroDefinition> macroDictionary;
 
     @Override
     public int hashCode() {
@@ -39,6 +40,7 @@ public class GerberContext {
         this.rotation = null;
         this.scaling = null;
         this.apertureDictionary = new HashMap<>();
+        this.macroDictionary = new HashMap<>();
     }
 
     public void setMode(final Mode unit) {
@@ -105,5 +107,23 @@ public class GerberContext {
         } else {
             this.currentPoint.setLocation(x, y);
         }
+    }
+
+    /**
+     * Gets a macro definition by name
+     * @param macroName The name of the macro (e.g., "BOXR")
+     * @return The MacroDefinition or null if not found
+     */
+    public MacroDefinition getMacro(final String macroName) {
+        return macroDictionary.get(macroName);
+    }
+
+    /**
+     * Stores a macro definition
+     * @param macroName The name of the macro (e.g., "BOXR")
+     * @param macro The MacroDefinition to store
+     */
+    public void addMacro(final String macroName, final MacroDefinition macro) {
+        macroDictionary.put(macroName, macro);
     }
 }

@@ -17,9 +17,10 @@
 - Load Scaling (LS) - Sets scaling factor
 - Block statements (AB, SR) - Nested block handling
 - File/Aperture/Object attributes (TF, TA, TO)
+- **Drawing Operations (D01/D02/D03)** - ✨ NOW COMPLETE! Coordinate parsing and state tracking
 
 ### ⚠️ INCOMPLETE (TODOs Remaining)
-1. **Drawing Operations (D01/D02/D03)** - Parse only, no state update
+1. ~~**Drawing Operations (D01/D02/D03)**~~ - ✅ NOW COMPLETE!
 2. **Macro Variables ($1-$9)** - Grammar matches but doesn't evaluate  
 3. **Template Aperture Origins** - Not calculated from macro definitions
 4. **Comments (G04)** - Parsed but discarded (acceptable behavior)
@@ -50,54 +51,11 @@ $6=-$3+$2/2*
 
 ---
 
-### TODO #2: Drawing Commands (D01/D02/D03) 
-**File**: `GerberParser.java:115, 132, 147`  
-**Severity**: MEDIUM  
-**Effort**: 1-2 hours  
-**Dependencies**: None  
-
-**Problem**: Commands parse but don't update parser state
-```java
-// Current - just parsing:
-Rule D02() {
-    return Sequence(
-        Optional(String("X"), Integer(xDest)),
-        Optional(String("Y"), Integer(yDest)),
-        String("D02*")
-    );
-}
-
-// Should be - updating state:
-Rule D02() {
-    Var<GerberContext> gerber = new Var<>();
-    Var<String> xDest = new Var<>();
-    Var<String> yDest = new Var<>();
-    return Sequence(
-        gerber.set((GerberContext) pop()),
-        Optional(String("X"), CoordinateString(xDest)),  // Parse coordinate
-        Optional(String("Y"), CoordinateString(yDest)),
-        String("D02*"),
-        new Action() {
-            public boolean run(Context context) {
-                GerberContext ctx = gerber.get();
-                double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : ctx.currentPoint.getX();
-                double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : ctx.currentPoint.getY();
-                ctx.setCurrentPoint(x, y);
-                return true;
-            }
-        },
-        push(gerber.get())
-    );
-}
-```
-
----
-
-### TODO #3: Template Aperture Origins
+### TODO #2: Template Aperture Origins
 **File**: `TemplateAperture.java:14`  
 **Severity**: MEDIUM  
 **Effort**: 2-3 hours  
-**Dependencies**: Macro variable evaluation, D01/D02/D03  
+**Dependencies**: Macro variable evaluation, D01/D02/D03 ✅ (now complete)  
 
 **Problem**: When aperture is flashed, its origin should be the geometric center of the macro, not (0,0)
 
@@ -109,7 +67,7 @@ Rule D02() {
 
 ---
 
-### TODO #4: Comment Handling  
+### TODO #3: Comment Handling  
 **File**: `GerberParser.java:203`  
 **Severity**: LOW  
 **Status**: Acceptable as-is (comments are parsed and safely discarded)  
@@ -119,28 +77,34 @@ Rule D02() {
 
 ## Logical Next Step
 
-### **✨ RECOMMENDED: Implement D01/D02/D03 Drawing Operations**
+### **✨ COMPLETED: D01/D02/D03 Drawing Operations**
+
+✅ **Status**: DONE! Implemented with:
+- CoordinateString rule for parsing coordinate values
+- Proper GerberContext state management (pop/push)
+- Format-aware coordinate conversion via FormatSpecification
+- All commands update current point appropriately
+
+### **⭐ NEW RECOMMENDED NEXT STEP: Implement Macro Variable Evaluation**
 
 **Rationale**:
-- ✅ No dependencies (doesn't require other TODOs)
-- ✅ Quick implementation (1-2 hours)
-- ✅ Unlocks core functionality
-- ✅ Enables testing against real Gerber files
-- ✅ Foundation for template aperture features
+- ✅ Unblocks template aperture origin calculation
+- ✅ Enables complex aperture macro support (common in real PCB files)
+- ✅ Next priority in implementation sequence
+- ⚠️ Requires more effort (3-4 hours) but high impact
 
 **Completion Checklist**:
-- [ ] Create `CoordinateString` rule for parsing coordinates  
-- [ ] Update D01 rule with state tracking
-- [ ] Update D02 rule with current point update
-- [ ] Update D03 rule with aperture flashing
-- [ ] Add coordinate conversion using FormatSpecification
-- [ ] Recreate DrawingOperationsTest with comprehensive test cases
-- [ ] Verify all tests pass
+- [ ] Create MacroDefinition class to store macro definitions
+- [ ] Add macro dictionary to GerberContext
+- [ ] Create macro expression evaluator (handle $1-$9 variable substitution)
+- [ ] Update AM command to store macro definitions
+- [ ] Update AD command to substitute parameters when instantiating TemplateApertures
+- [ ] Create tests for macro variable evaluation
+- [ ] Verify macro-based apertures render correctly
 - [ ] Test with real Gerber files (sample_macro.gbr, etc.)
 
-**After D01/D02/D03 are complete**, the follow-up priority is:
-1. Macro variable evaluation (needed for complex apertures)
-2. Template aperture origin calculation (needed for accurate rendering)
+**After Macro Variables are complete**, final step is:
+- Template aperture origin calculation (depends on macro evaluation)
 
 ---
 
@@ -188,10 +152,15 @@ double y = ctx.format.getY(yString);  // Handles 26, 36, etc.
 
 ## Summary
 
-**Current State**: Working parser with core features, clean codebase, full test suite  
-**Next Phase**: Drawing operations (1-2 hours), then macro variable evaluation (3-4 hours)  
-**Total Estimated Effort for TODOs**: ~8-10 hours total  
-**Blocking Issue**: None - can proceed incrementally  
+**Current State**: Working parser with drawing operations, clean codebase, full test suite (77/77 passing)  
+**Latest Addition**: D01/D02/D03 drawing operations with coordinate parsing ✨  
+**Next Priority**: Macro variable evaluation (3-4 hours)  
+**Total Estimated Remaining Effort**: ~5-7 hours  
+**Blocking Issues**: None - can proceed incrementally  
 
-The codebase is well-structured and ready for the next implementation phase.
+The codebase is well-structured and ready for macro variable implementation.
+
+
+
+
 

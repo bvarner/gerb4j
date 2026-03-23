@@ -451,6 +451,8 @@ public class GerberParser extends BaseParser<Object> {
                                     parameters.get());
                                 // Store evaluated variables for later use
                                 aperture.setEvaluatedVariables(evaluatedVars);
+                                // Set macro for origin calculation
+                                aperture.setMacro(macro);
                                 result.set(aperture);
                             } catch (Exception e) {
                                 throw new RuntimeException(
@@ -459,7 +461,11 @@ public class GerberParser extends BaseParser<Object> {
                             }
                         } else {
                             // No macro or no parameters - just create standard TemplateAperture
-                            result.set(new TemplateAperture(identifier.get(), macroName.get(), parameters.get()));
+                            TemplateAperture aperture = new TemplateAperture(identifier.get(), macroName.get(), parameters.get());
+                            if (macro != null) {
+                                aperture.setMacro(macro);  // Set macro even without evaluation
+                            }
+                            result.set(aperture);
                         }
                         return true;
                     }

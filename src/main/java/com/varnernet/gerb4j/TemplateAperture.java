@@ -1,5 +1,6 @@
 package com.varnernet.gerb4j;
 
+import java.awt.geom.Point2D;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,18 +9,13 @@ public class TemplateAperture extends Aperture {
     private final String templateName;
     private final List<String> parameters;
     private Map<Integer, Double> evaluatedVariables;
+    private MacroDefinition macro;
 
     public TemplateAperture(final String id, final String templateName, final List<String> parameters) {
         super(id);
         this.templateName = templateName;
         this.parameters = parameters;
         this.evaluatedVariables = new HashMap<>();
-
-        // TODO: Handle origins for blocks and template apertures.
-        // For template apertures, the origin (0,0) would be calculated based on the geometric center
-        // of the expanded macro primitives with the given parameters substituted.
-        // Since macro primitives are complex, origin calculation requires evaluating the macro expression
-        // with substituted parameters and computing the bounding box of all resulting geometric shapes.
     }
 
     public String getTemplateName() {
@@ -36,6 +32,32 @@ public class TemplateAperture extends Aperture {
      */
     public void setEvaluatedVariables(final Map<Integer, Double> evaluatedVariables) {
         this.evaluatedVariables = new HashMap<>(evaluatedVariables);
+    }
+
+    /**
+     * Sets the macro definition to enable origin calculation
+     * @param macro The MacroDefinition for this template aperture
+     */
+    public void setMacro(final MacroDefinition macro) {
+        this.macro = macro;
+        // Calculate origin when macro is set
+        if (macro != null) {
+            recalculateOrigin();
+        }
+    }
+
+    /**
+     * Recalculates the aperture origin based on macro primitives and evaluated variables
+     */
+    private void recalculateOrigin() {
+        if (macro != null && !evaluatedVariables.isEmpty()) {
+            Point2D.Double calculatedOrigin = (Point2D.Double) ApertureOriginCalculator.calculateOrigin(
+                macro, 
+                evaluatedVariables, 
+                parameters
+            );
+            setOrigin(calculatedOrigin);
+        }
     }
 
     /**

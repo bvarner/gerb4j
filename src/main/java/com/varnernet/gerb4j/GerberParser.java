@@ -82,6 +82,17 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     /**
+     * Parses a coordinate value string (digits representing a coordinate in Gerber format).
+     * Used by D01, D02, D03 commands to extract X/Y/I/J coordinate values.
+     * Coordinates can be negative (e.g., -1240000 for -12.40000 in format 36).
+     * @param result Variable to hold the parsed coordinate string
+     * @return Rule matching coordinate digits and optional sign, setting the result
+     */
+    Rule CoordinateString(final Var<String> result) {
+        return Sequence(Optional(AnyOf("+-")), OneOrMore(Digit()), result.set(match()));
+    }
+
+    /**
      * Mode command. Sets the file to either metric or imperial.
      *
      * @return
@@ -112,16 +123,31 @@ public class GerberParser extends BaseParser<Object> {
      * Linear or circular line segment by plotting from the current point to the coordinate pair in the command.
      */
     Rule D01() {
-        // TODO: Handle Flashing State
-        Var<Integer> xDest = new Var<>();
-        Var<Integer> yDest = new Var<>();
-        Var<Integer> xOffset = new Var<>();
-        Var<Integer> yOffset = new Var<>();
+        Var<GerberContext> gerber = new Var<>();
+        Var<String> xDest = new Var<>();
+        Var<String> yDest = new Var<>();
+        Var<String> xOffset = new Var<>();
+        Var<String> yOffset = new Var<>();
         return Sequence(
-                Optional(String("X"), Integer(xDest)),
-                Optional(String("Y"), Integer(yDest)),
-                Optional(String("I"), Integer(xOffset), String("J"), Integer(yOffset)),
-                String("D01*")
+                gerber.set((GerberContext) pop()),
+                Optional(String("X"), CoordinateString(xDest)),
+                Optional(String("Y"), CoordinateString(yDest)),
+                Optional(String("I"), CoordinateString(xOffset), String("J"), CoordinateString(yOffset)),
+                String("D01*"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = gerber.get();
+                        // Update destination point if specified
+                        if (xDest.get() != null || yDest.get() != null) {
+                            double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0);
+                            double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0);
+                            ctx.setCurrentPoint(x, y);
+                        }
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
 
@@ -129,13 +155,28 @@ public class GerberParser extends BaseParser<Object> {
      * Moves the current point to the coordinate pair. No graphical object is created.
      */
     Rule D02() {
-        // TODO: Handle Flashing State
-        Var<Integer> xDest = new Var<>();
-        Var<Integer> yDest = new Var<>();
+        Var<GerberContext> gerber = new Var<>();
+        Var<String> xDest = new Var<>();
+        Var<String> yDest = new Var<>();
         return Sequence(
-                Optional(String("X"), Integer(xDest)),
-                Optional(String("Y"), Integer(yDest)),
-                String("D02*")
+                gerber.set((GerberContext) pop()),
+                Optional(String("X"), CoordinateString(xDest)),
+                Optional(String("Y"), CoordinateString(yDest)),
+                String("D02*"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = gerber.get();
+                        // Update current point if coordinates specified
+                        if (xDest.get() != null || yDest.get() != null) {
+                            double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0);
+                            double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0);
+                            ctx.setCurrentPoint(x, y);
+                        }
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
 
@@ -144,13 +185,30 @@ public class GerberParser extends BaseParser<Object> {
      * The origin of the aperture is positioned at the specified coordinate pair.
      */
     Rule D03() {
-        // TODO: Handle Flashing State
-        Var<Integer> xDest = new Var<>();
-        Var<Integer> yDest = new Var<>();
+        Var<GerberContext> gerber = new Var<>();
+        Var<String> xDest = new Var<>();
+        Var<String> yDest = new Var<>();
         return Sequence(
-                Optional(String("X"), Integer(xDest)),
-                Optional(String("Y"), Integer(yDest)),
-                String("D03*")
+                gerber.set((GerberContext) pop()),
+                Optional(String("X"), CoordinateString(xDest)),
+                Optional(String("Y"), CoordinateString(yDest)),
+                String("D03*"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = gerber.get();
+                        // Update flash position if coordinates specified
+                        if (xDest.get() != null || yDest.get() != null) {
+                            double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0);
+                            double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0);
+                            ctx.setCurrentPoint(x, y);
+                        }
+                        // Aperture flashing happens at current point with currently selected aperture
+                        // The current point is set above and can be used by rendering code
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
 

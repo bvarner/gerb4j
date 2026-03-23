@@ -461,28 +461,65 @@ public class GerberParser extends BaseParser<Object> {
 
 
     Rule AM() {
-        Var<String> macroName = new Var<>();
         return Sequence(
                 String("%AM"),
-                Name(macroName),
+                Name(new Var<>()),
                 Ch('*'),
-                MacroBody(),
+                MacroBody(new Var<>()),
                 Ch('%')
         );
     }
 
-    Rule MacroBody() {
-        return OneOrMore(FirstOf(Primitive(), VariableDefinition()));
+    Rule MacroBody(final Var<MacroDefinition> ignored) {
+        return OneOrMore(FirstOf(
+                PrimitiveDefinition(),
+                VariableDefinition(),
+                CommentLine()
+        ));
     }
 
+    Rule PrimitiveDefinition() {
+        return FirstOf(
+                Sequence(Ch('0'), AString(new Var<>()), Ch('*')), // comment
+                Sequence(Ch('1'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Optional(Ch(','), Expr()), Ch('*')), // circle
+                Sequence(String("20"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // vector line
+                Sequence(String("21"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // center line
+                Sequence(Ch('4'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), OneOrMore(Ch(','), Expr(), Ch(','), Expr()), Ch(','), Expr(), Ch('*')), // outline
+                Sequence(Ch('5'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // polygon
+                Sequence(Ch('7'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')) // thermal
+        );
+    }
+
+    Rule CommentLine() {
+        return Sequence(Ch('0'), AString(new Var<>()), Ch('*'));
+    }
+
+    /**
+     * Orig MacroVariable for original tests - just parsing without capturing
+     */
+    Rule MacroVariable() {
+        return Sequence(Ch('$'),
+                FirstOf(
+                        CharRange('1', '9'),
+                        OneOrMore(Digit())
+                ));
+    }
+
+    /**
+     * Parameterless VariableDefinition for testing
+     */
     Rule VariableDefinition() {
         return Sequence(
                 MacroVariable(),
                 Ch('='),
                 Expr(),
-                Ch('*'));
+                Ch('*')
+        );
     }
 
+    /**
+     * Parameterless Primitive for testing
+     */
     Rule Primitive() {
         return FirstOf(
                 Sequence(Ch('0'), AString(new Var<>()), Ch('*')), // comment
@@ -495,13 +532,6 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
-    Rule MacroVariable() {
-        return Sequence(Ch('$'),
-                FirstOf(
-                        CharRange('1', '9'),
-                        OneOrMore(Digit())
-                ));
-    }
 
     Rule Expr() {
         return FirstOf(

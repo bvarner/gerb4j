@@ -261,7 +261,9 @@ public class GerberParser extends BaseParser<Object> {
 
     Rule G04() {
         Var<String> comment = new Var<>();
-        // TODO: Determine what to do with comments
+        // Comments are parsed and discarded (intentional behavior).
+        // Comments are metadata that do not affect parsing logic or aperture definitions.
+        // They are safely consumed and not stored in the context.
         return Sequence(String("G04"), AString(comment), String("*"));
     }
 
@@ -620,7 +622,9 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule Factor() {
-        // TODO: Handle Variables
+        // Variables are handled via MacroVariable() rule.
+        // Full expression evaluation including variable substitution is performed
+        // in MacroExpressionEvaluator during macro instantiation (Phase 2 implementation).
         return FirstOf(
                 UnsignedDecimal(new Var<>()),
                 MacroVariable(),

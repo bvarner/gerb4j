@@ -8,6 +8,9 @@ import org.parboiled.annotations.BuildParseTree;
 import org.parboiled.support.Var;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -384,11 +387,16 @@ public class GerberParser extends BaseParser<Object> {
     /**
      * The AD command creates an aperture, attaches the aperture attributes at that moment in the
      * attribute dictionary to it and adds it to the aperture dictionary.
+     * 
+     * For template apertures (macros), evaluates macro variables with the provided parameters.
      */
     Rule AD() {
         Var<GerberContext> gerber = new Var<>();
         Var<String> identifier = new Var<>();
         Var<Aperture> template = new Var<>();
+        Var<String> macroName = new Var<>();
+        Var<List<String>> parameters = new Var<>(new ArrayList<>());
+        
         return Sequence(
                 gerber.set((GerberContext) pop()),
                 String("%AD"),
@@ -398,7 +406,7 @@ public class GerberParser extends BaseParser<Object> {
                         RectangleAperture(template, identifier),
                         ObroundAperture(template, identifier),
                         PolygonAperture(template, identifier),
-                        TemplateCall(template, identifier)
+                        TemplateCallWithEvaluation(template, identifier, gerber, macroName, parameters)
                 ),
                 String("*%"),
                 new Action() {
@@ -409,6 +417,53 @@ public class GerberParser extends BaseParser<Object> {
                     }
                 },
                 push(gerber.get())
+        );
+    }
+
+    /**
+     * Template aperture call with macro variable evaluation
+     * Looks up macro in context, evaluates variables with parameters, and returns TemplateAperture
+     */
+    Rule TemplateCallWithEvaluation(
+            final Var<Aperture> result,
+            final Var<String> identifier,
+            final Var<GerberContext> gerber,
+            final Var<String> macroName,
+            final Var<List<String>> parameters) {
+        
+        return Sequence(
+                Name(macroName),
+                Optional(Ch(','), AppendDecimalToList(parameters), ZeroOrMore(Ch('X'), AppendDecimalToList(parameters))),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        // Look up macro in context
+                        MacroDefinition macro = gerber.get().getMacro(macroName.get());
+                        
+                        if (macro != null && !parameters.get().isEmpty()) {
+                            // Evaluate macro variables with provided parameters
+                            try {
+                                Map<Integer, Double> evaluatedVars = macro.evaluateVariables(parameters.get());
+                                // Create TemplateAperture with evaluated variables
+                                TemplateAperture aperture = new TemplateAperture(
+                                    identifier.get(), 
+                                    macroName.get(), 
+                                    parameters.get());
+                                // Store evaluated variables for later use
+                                aperture.setEvaluatedVariables(evaluatedVars);
+                                result.set(aperture);
+                            } catch (Exception e) {
+                                throw new RuntimeException(
+                                    "Failed to evaluate macro " + macroName.get() + 
+                                    " with parameters " + parameters.get() + ": " + e.getMessage(), e);
+                            }
+                        } else {
+                            // No macro or no parameters - just create standard TemplateAperture
+                            result.set(new TemplateAperture(identifier.get(), macroName.get(), parameters.get()));
+                        }
+                        return true;
+                    }
+                }
         );
     }
 

@@ -1,0 +1,204 @@
+package com.varnernet.gerb4j;
+
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Evaluates arithmetic expressions in Gerber aperture macros.
+ * Supports variable substitution ($1-$9) and arithmetic operations (+, -, x, /).
+ * Follows standard operator precedence: multiplication/division before addition/subtraction.
+ */
+public class MacroExpressionEvaluator {
+    private static final Pattern VARIABLE_PATTERN = Pattern.compile("\\$(\\d+)");
+    
+    /**
+     * Evaluates a macro expression with variable substitution.
+     * @param expression The expression string (e.g., "$1/2-$3")
+     * @param parameters List of parameter values (1-indexed: $1 = parameters.get(0))
+     * @return The evaluated double result
+     */
+    public static double evaluate(String expression, List<String> parameters) {
+        if (expression == null || expression.isEmpty()) {
+            throw new IllegalArgumentException("Expression cannot be null or empty");
+        }
+        
+        // Substitute variables with actual values
+        String expanded = substituteVariables(expression, parameters);
+        
+        // Parse and evaluate using recursive descent parser
+        try {
+            ExpressionParser parser = new ExpressionParser(expanded);
+            return parser.parseExpression();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Failed to evaluate expression: " + expression, e);
+        }
+    }
+    
+    /**
+     * Substitutes macro variables ($1, $2, etc.) with their numeric values.
+     */
+    private static String substituteVariables(String expression, List<String> parameters) {
+        StringBuffer sb = new StringBuffer();
+        Matcher matcher = VARIABLE_PATTERN.matcher(expression);
+        
+        while (matcher.find()) {
+            int varNumber = Integer.parseInt(matcher.group(1));
+            if (varNumber < 1 || varNumber > parameters.size()) {
+                throw new IllegalArgumentException(
+                    String.format("Variable $%d not defined", varNumber));
+            }
+            String value = parameters.get(varNumber - 1);  // 1-indexed to 0-indexed
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(value));
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
+    }
+    
+    /**
+     * Recursive descent parser for arithmetic expressions.
+     * Handles operator precedence correctly:
+     * - Lowest: + -
+     * - Highest: * / (and x for multiplication)
+     */
+    private static class ExpressionParser {
+        private String input;
+        private int pos = 0;
+        
+        ExpressionParser(String input) {
+            this.input = input.replaceAll("\\s+", "").replace('x', '*');
+            this.pos = 0;
+        }
+        
+        double parseExpression() {
+            return parseAdditive();
+        }
+        
+        // Handles + and - (lowest precedence)
+        private double parseAdditive() {
+            double result = parseMultiplicative();
+            
+            while (pos < input.length()) {
+                char c = peek();
+                if (c == '+') {
+                    consume('+');
+                    result += parseMultiplicative();
+                } else if (c == '-' && !isLeadingMinus()) {
+                    consume('-');
+                    result -= parseMultiplicative();
+                } else {
+                    break;
+                }
+            }
+            
+            return result;
+        }
+        
+        // Handles * and / (higher precedence)
+        private double parseMultiplicative() {
+            double result = parseUnary();
+            
+            while (pos < input.length()) {
+                char c = peek();
+                if (c == '*') {
+                    consume('*');
+                    result *= parseUnary();
+                } else if (c == '/') {
+                    consume('/');
+                    double divisor = parseUnary();
+                    if (divisor == 0) {
+                        throw new ArithmeticException("Division by zero");
+                    }
+                    result /= divisor;
+                } else {
+                    break;
+                }
+            }
+            
+            return result;
+        }
+        
+        // Handles unary minus and parentheses
+        private double parseUnary() {
+            if (pos < input.length() && input.charAt(pos) == '-') {
+                consume('-');
+                return -parsePrimary();
+            }
+            return parsePrimary();
+        }
+        
+        // Handles numbers and parenthesized expressions
+        private double parsePrimary() {
+            if (pos < input.length() && input.charAt(pos) == '(') {
+                consume('(');
+                double result = parseExpression();
+                if (pos < input.length() && input.charAt(pos) == ')') {
+                    consume(')');
+                } else {
+                    throw new IllegalArgumentException("Missing closing parenthesis");
+                }
+                return result;
+            }
+            
+            return parseNumber();
+        }
+        
+        // Parses a number
+        private double parseNumber() {
+            int start = pos;
+            if (pos < input.length() && (input.charAt(pos) == '-' || input.charAt(pos) == '+')) {
+                pos++;
+            }
+            
+            while (pos < input.length() && Character.isDigit(input.charAt(pos))) {
+                pos++;
+            }
+            
+            if (pos < input.length() && input.charAt(pos) == '.') {
+                pos++;
+                while (pos < input.length() && Character.isDigit(input.charAt(pos))) {
+                    pos++;
+                }
+            }
+            
+            if (start == pos) {
+                throw new IllegalArgumentException("Expected number at position " + pos);
+            }
+            
+            try {
+                return Double.parseDouble(input.substring(start, pos));
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Invalid number: " + input.substring(start, pos), e);
+            }
+        }
+        
+        private char peek() {
+            if (pos < input.length()) {
+                return input.charAt(pos);
+            }
+            return '\0';
+        }
+        
+        private void consume(char expected) {
+            if (pos < input.length() && input.charAt(pos) == expected) {
+                pos++;
+            } else {
+                throw new IllegalArgumentException("Expected '" + expected + "' at position " + pos);
+            }
+        }
+        
+        // Check if current minus is part of a negative number (leading minus)
+        private boolean isLeadingMinus() {
+            if (peek() != '-') return false;
+            
+            // A minus is leading if it's not preceded by a number, ), or closing bracket
+            if (pos == 0) return true;
+            
+            char prev = input.charAt(pos - 1);
+            return prev == '(' || prev == '*' || prev == '/' || prev == '+' || prev == '-';
+        }
+    }
+}
+
+
+

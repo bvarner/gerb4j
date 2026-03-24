@@ -55,7 +55,7 @@ public class DirectRenderTest {
             Polarity.DARK, Mirror.NONE, null, null, null
         ));
         
-        System.out.println("Operations to render: " + context.getAllOperations().size());
+        System.out.println("Operations to render: " + context.getTopLevelOperations().size());
         
         // Render
         context.render(target);

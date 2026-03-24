@@ -65,7 +65,7 @@ public class GerberParserTest {
         assertEquals(2, gerber.format.yLeading);
         assertEquals(6, gerber.format.yTrailing);
 
-        assertEquals(1, gerber.apertureDictionary.size());
+        assertEquals(1, gerber.getApertureCount());
     }
 
     /**
@@ -180,7 +180,12 @@ public class GerberParserTest {
                 "8.",
                 "5.0",
                 "0456.8745",
-                ".8675"
+                ".8675",
+                "-5.0",
+                "+3.14",
+                "-0.5",
+                "+100",
+                "-.25"
         };
 
         for (String i : input) {

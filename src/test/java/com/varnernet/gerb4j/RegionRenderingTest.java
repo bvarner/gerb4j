@@ -59,15 +59,17 @@ public class RegionRenderingTest {
         assertTrue("Parse failed", result.matched);
         GerberContext ctx = (GerberContext) result.resultValue;
         
-        int opCount = ctx.getAllOperations().size();
+        int opCount = ctx.getTopLevelOperations().size();
         System.out.println("Operations parsed: " + opCount);
         assertTrue("Should have parsed operations", opCount > 0);
         
-        // Print first few operations
+        // Print first few drawing operations
         int count = 0;
-        for (var op : ctx.getAllOperations()) {
-            if (count++ < 10) {
+        for (var item : ctx.getTopLevelOperations()) {
+            if (count >= 10) break;
+            if (item instanceof com.varnernet.gerb4j.render.DrawingOperation op) {
                 System.out.println("  " + op.getType() + " at " + op.getPoint() + " polarity=" + op.getPolarity());
+                count++;
             }
         }
     }

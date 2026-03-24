@@ -2,17 +2,19 @@ package com.varnernet.gerb4j;
 
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Stack;
+import com.varnernet.gerb4j.render.BlockOperation;
 import com.varnernet.gerb4j.render.DrawingOperation;
 import com.varnernet.gerb4j.render.GerberOutputTarget;
 import com.varnernet.gerb4j.render.RegionPath;
-import com.varnernet.gerb4j.render.BlockOperation;
 
 /**
  * Interpolation mode for coordinate interpolation.
@@ -37,15 +39,20 @@ public class GerberContext {
     Double rotation;
     Double scaling;
 
-    HashMap<String, Aperture> apertureDictionary;
-    HashMap<String, MacroDefinition> macroDictionary;
-    
+    /**
+     * Global aperture dictionary.  Aperture definitions (AD, AB) accumulate
+     * here across the entire file and are <strong>not</strong> affected by
+     * graphics-state save/restore on block entry/exit.
+     */
+    private final HashMap<String, Aperture> apertureDictionary;
+    private final HashMap<String, MacroDefinition> macroDictionary;
+
     // Graphics state stack (per Ucamco specification page 15)
-    private Stack<GraphicsState> stateStack;
-    
+    private final Stack<GraphicsState> stateStack;
+
     // Track operations and blocks for rendering
-    private List<Object> topLevelOperations;  // Can be DrawingOperation, RegionPath, or BlockOperation
-    private List<RegionPath> regions = new ArrayList<>();
+    private final List<Object> topLevelOperations;  // DrawingOperation, RegionPath, or BlockOperation
+    private final List<RegionPath> regions = new ArrayList<>();
     private Path2D.Double currentRegion;
     private Polarity regionPolarity;
     private Mirror regionMirroring;
@@ -57,7 +64,7 @@ public class GerberContext {
      * all recorded operations go to the top scope rather than topLevelOperations.
      * When the block ends the scope is popped and its contents are packaged.
      */
-    private Deque<List<Object>> operationScopeStack = new ArrayDeque<>();
+    private final Deque<List<Object>> operationScopeStack = new ArrayDeque<>();
 
     /** Returns the list that new operations should be appended to. */
     private List<Object> currentOperationScope() {
@@ -212,12 +219,19 @@ public class GerberContext {
     }
     
     /**
-     * Stores an aperture
-     * @param apertureId The aperture ID (e.g., "D10")
+     * Stores an aperture in the global dictionary.
+     * @param apertureId The aperture ID without "D" prefix (e.g., "10")
      * @param aperture The Aperture to store
      */
     public void addAperture(final String apertureId, final Aperture aperture) {
         apertureDictionary.put(apertureId, aperture);
+    }
+
+    /**
+     * Returns the number of apertures in the global dictionary.
+     */
+    public int getApertureCount() {
+        return apertureDictionary.size();
     }
     
     /**
@@ -243,100 +257,80 @@ public class GerberContext {
     }
 
     /**
-     * Record a completed block operation (SR) into the current scope.
+     * Record a completed Step-and-Repeat block operation into the current scope.
      */
-    public void recordBlockOperation(com.varnernet.gerb4j.render.BlockOperation block) {
+    public void recordBlockOperation(BlockOperation block) {
         currentOperationScope().add(block);
     }
     
     /**
-     * Get all recorded top-level operations/blocks
-     * @return List of DrawingOperation and BlockOperation objects
+     * Returns a defensive copy of the top-level operation list.
+     * Items may be DrawingOperation, RegionPath, or BlockOperation (SR).
+     * Available for diagnostic access in tests.
      */
     public List<Object> getTopLevelOperations() {
         return new ArrayList<>(topLevelOperations);
-    }
-    
-    /**
-     * Get all recorded drawing operations (flat list, no blocks).
-     * Used by BoundingBoxCalculator.
-     */
-    public List<DrawingOperation> getAllOperations() {
-        List<DrawingOperation> result = new ArrayList<>();
-        flattenOperations(topLevelOperations, result);
-        return result;
-    }
-
-    private void flattenOperations(List<Object> source, List<DrawingOperation> result) {
-        for (Object obj : source) {
-            if (obj instanceof DrawingOperation) {
-                result.add((DrawingOperation) obj);
-            } else if (obj instanceof com.varnernet.gerb4j.render.BlockOperation) {
-                com.varnernet.gerb4j.render.BlockOperation block =
-                    (com.varnernet.gerb4j.render.BlockOperation) obj;
-                int repeatX = block.getRepeatX() != null ? block.getRepeatX() : 1;
-                int repeatY = block.getRepeatY() != null ? block.getRepeatY() : 1;
-                double offsetI = block.getOffsetI() != null ? block.getOffsetI() : 0;
-                double offsetJ = block.getOffsetJ() != null ? block.getOffsetJ() : 0;
-                for (int y = 0; y < repeatY; y++) {
-                    for (int x = 0; x < repeatX; x++) {
-                        double ox = x * offsetI;
-                        double oy = y * offsetJ;
-                        for (Object inner : block.getOperations()) {
-                            if (inner instanceof DrawingOperation) {
-                                DrawingOperation op = (DrawingOperation) inner;
-                                result.add(new DrawingOperation(
-                                    op.getType(), op.getApertureId(),
-                                    new Point2D.Double(op.getPoint().getX() + ox,
-                                                       op.getPoint().getY() + oy),
-                                    op.getPolarity(), op.getMirroring(),
-                                    op.getRotation(), op.getScaling(),
-                                    op.getInterpolationPoint(), op.isClockwise()
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
-            // RegionPath and BlockAperture: skip for bounding-box flattening
-        }
     }
 
     /**
      * Flatten source items into result, expanding SR BlockOperations by translating
      * each repetition's DrawingOperations and RegionPaths.
      * AB blocks (BlockAperture) are handled at render time via recursive renderItems().
+     *
+     * @param blockTransform  An AffineTransform encoding the outer block's
+     *                        mirroring / rotation / scaling (identity when there
+     *                        is no enclosing block transformation).
+     * @param flipArcDir      If true, swap clockwise ↔ counterclockwise on arcs
+     *                        (needed when the outer transform has an odd number of
+     *                        mirror axes, which reverses handedness).
      */
     private void flattenTopLevel(List<Object> source, List<Object> result,
-                                  double baseDx, double baseDy) {
+                                  double baseDx, double baseDy,
+                                  AffineTransform blockTransform,
+                                  boolean flipArcDir) {
         for (Object obj : source) {
             if (obj instanceof DrawingOperation) {
                 DrawingOperation op = (DrawingOperation) obj;
-                // Translate coordinates by the current offset
+                // Transform coordinates: mirror/rotate/scale about origin, then translate
                 Point2D orig = op.getPoint();
                 if (orig != null) {
+                    Point2D transformed = new Point2D.Double();
+                    blockTransform.transform(orig, transformed);
+
+                    // Transform interpolation (I,J) offset vector — rotation/mirror/scale only
+                    Point2D interpPoint = op.getInterpolationPoint();
+                    Point2D transformedInterp = null;
+                    if (interpPoint != null) {
+                        transformedInterp = new Point2D.Double();
+                        blockTransform.deltaTransform(interpPoint, transformedInterp);
+                    }
+
+                    boolean clockwise = op.isClockwise();
+                    if (flipArcDir && op.getType() == DrawingOperation.Type.DRAW
+                            && interpPoint != null) {
+                        clockwise = !clockwise;
+                    }
+
                     result.add(new DrawingOperation(
                         op.getType(), op.getApertureId(),
-                        new Point2D.Double(orig.getX() + baseDx, orig.getY() + baseDy),
+                        new Point2D.Double(transformed.getX() + baseDx,
+                                           transformed.getY() + baseDy),
                         op.getPolarity(), op.getMirroring(),
                         op.getRotation(), op.getScaling(),
-                        op.getInterpolationPoint(), op.isClockwise()
+                        transformedInterp, clockwise
                     ));
                 }
             } else if (obj instanceof RegionPath) {
-                if (baseDx == 0.0 && baseDy == 0.0) {
-                    result.add(obj);
-                } else {
-                    // Translate region path
-                    RegionPath rp = (RegionPath) obj;
-                    Path2D.Double translated = new Path2D.Double(
-                        rp.getPath(), AffineTransform.getTranslateInstance(baseDx, baseDy));
-                    result.add(new RegionPath(translated, rp.getPolarity(),
-                        rp.getMirroring(), rp.getRotation(), rp.getScaling()));
-                }
-            } else if (obj instanceof com.varnernet.gerb4j.render.BlockOperation) {
-                com.varnernet.gerb4j.render.BlockOperation block =
-                    (com.varnernet.gerb4j.render.BlockOperation) obj;
+                RegionPath rp = (RegionPath) obj;
+                // Compose the block transform with the translation
+                AffineTransform combined = new AffineTransform();
+                combined.translate(baseDx, baseDy);
+                combined.concatenate(blockTransform);
+                Path2D.Double transformedPath = new Path2D.Double(rp.getPath(), combined);
+                result.add(new RegionPath(transformedPath, rp.getPolarity(),
+                    rp.getMirroring(), rp.getRotation(), rp.getScaling()));
+            } else if (obj instanceof BlockOperation) {
+                BlockOperation block = (BlockOperation) obj;
                 int rX = block.getRepeatX() != null ? block.getRepeatX() : 1;
                 int rY = block.getRepeatY() != null ? block.getRepeatY() : 1;
                 double stepI = block.getOffsetI() != null ? block.getOffsetI() : 0;
@@ -344,12 +338,47 @@ public class GerberContext {
                 for (int y = 0; y < rY; y++) {
                     for (int x = 0; x < rX; x++) {
                         flattenTopLevel(block.getOperations(), result,
-                            baseDx + x * stepI, baseDy + y * stepJ);
+                            baseDx + x * stepI, baseDy + y * stepJ,
+                            blockTransform, flipArcDir);
                     }
                 }
             }
             // BlockAperture is an Aperture, not in this list — handled via renderAperture()
         }
+    }
+
+    /**
+     * Build an AffineTransform that applies mirroring → rotation → scaling
+     * (in that order on coordinates) about the origin.
+     */
+    private static AffineTransform buildBlockTransform(Mirror mirroring,
+                                                       Double rotation,
+                                                       Double scaling) {
+        AffineTransform t = new AffineTransform();
+        // Last-applied-first ordering: scale, then rotate, then mirror
+        if (scaling != null && scaling != 1.0) {
+            t.scale(scaling, scaling);
+        }
+        if (rotation != null && rotation != 0.0) {
+            t.rotate(Math.toRadians(rotation));
+        }
+        if (mirroring != null && mirroring != Mirror.NONE) {
+            switch (mirroring) {
+                case X:  t.scale(-1,  1); break;
+                case Y:  t.scale( 1, -1); break;
+                case XY: t.scale(-1, -1); break;
+                default: break;
+            }
+        }
+        return t;
+    }
+
+    /**
+     * A single mirror axis reverses handedness, so CW arcs become CCW and vice-versa.
+     * Two mirrors (XY) cancel out and preserve the original direction.
+     */
+    private static boolean shouldFlipArcDirection(Mirror mirroring) {
+        return mirroring == Mirror.X || mirroring == Mirror.Y;
     }
 
     /**
@@ -370,7 +399,7 @@ public class GerberContext {
     }
     
     /**
-     * Get the current graphics state
+     * Capture the current graphics state as a snapshot.
      */
     private GraphicsState getCurrentState() {
         GraphicsState state = new GraphicsState();
@@ -381,12 +410,11 @@ public class GerberContext {
         state.rotation = this.rotation;
         state.scaling = this.scaling;
         state.plotState = this.plotState;
-        state.apertureDictionary = new HashMap<>(this.apertureDictionary);
         return state;
     }
     
     /**
-     * Restore graphics state from a saved state
+     * Restore graphics state from a saved snapshot.
      */
     private void restoreFromState(GraphicsState state) {
         this.currentPoint = state.currentPoint;
@@ -396,7 +424,6 @@ public class GerberContext {
         this.rotation = state.rotation;
         this.scaling = state.scaling;
         this.plotState = state.plotState;
-        this.apertureDictionary = new HashMap<>(state.apertureDictionary);
     }
     
     /**
@@ -535,7 +562,231 @@ public class GerberContext {
     public List<RegionPath> getRegions() {
         return new ArrayList<>(regions);
     }
-    
+
+    /**
+     * Returns the bounding box of all drawing operations in Gerber coordinate
+     * space.  The rectangle encloses every leaf-level coordinate (including
+     * aperture extent), recursively expanding Step-and-Repeat blocks and
+     * BlockAperture flashes.
+     *
+     * @return A {@link Rectangle2D.Double} describing the extents, or an
+     *         empty rectangle at the origin if the context contains no
+     *         geometry.
+     */
+    public Rectangle2D.Double getBounds() {
+        double minX = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+
+        double[] extents = { minX, maxX, minY, maxY };
+        expandBounds(topLevelOperations, 0.0, 0.0, new AffineTransform(), extents);
+
+        minX = extents[0]; maxX = extents[1];
+        minY = extents[2]; maxY = extents[3];
+
+        if (minX > maxX || minY > maxY) {
+            // No geometry found
+            return new Rectangle2D.Double(0, 0, 0, 0);
+        }
+        return new Rectangle2D.Double(minX, minY, maxX - minX, maxY - minY);
+    }
+
+    /**
+     * Recursively walk items, accumulating coordinate extents into
+     * {@code extents} ({@code [minX, maxX, minY, maxY]}).
+     *
+     * <p>Tracks the pen position so that arc DRAW operations contribute
+     * their full swept path (not just endpoints) to the bounds.
+     * Each aperture type reports its own geometry via {@link Aperture#getBounds()}
+     * and {@link Aperture#getStrokeWidth()} — no instanceof dispatch needed here.</p>
+     */
+    private void expandBounds(List<Object> items, double dx, double dy,
+                              AffineTransform blockTransform, double[] extents) {
+        // Pen position in output space — null until the first MOVE or DRAW
+        Point2D.Double penPos = null;
+
+        for (Object item : items) {
+            if (item instanceof DrawingOperation) {
+                DrawingOperation op = (DrawingOperation) item;
+                if (op.getPoint() == null) continue;
+
+                Point2D transformed = new Point2D.Double();
+                blockTransform.transform(op.getPoint(), transformed);
+                double x = transformed.getX() + dx;
+                double y = transformed.getY() + dy;
+
+                Aperture aperture = getAperture(op.getApertureId());
+
+                // FLASH: stamp the aperture's local bounds at the flash point
+                if (op.getType() == DrawingOperation.Type.FLASH) {
+                    if (aperture instanceof BlockAperture) {
+                        // Block aperture bounds require context; recurse into its operations
+                        AffineTransform inner = buildBlockTransform(
+                                op.getMirroring(), op.getRotation(), op.getScaling());
+                        expandBounds(((BlockAperture) aperture).getOperations(),
+                                     x, y, inner, extents);
+                    } else {
+                        Rectangle2D localBounds = (aperture != null) ? aperture.getBounds() : null;
+                        if (localBounds != null) {
+                            extents[0] = Math.min(extents[0], x + localBounds.getMinX());
+                            extents[1] = Math.max(extents[1], x + localBounds.getMaxX());
+                            extents[2] = Math.min(extents[2], y + localBounds.getMinY());
+                            extents[3] = Math.max(extents[3], y + localBounds.getMaxY());
+                        } else {
+                            expandPointExtent(x, y, 0, extents);
+                        }
+                    }
+                    penPos = new Point2D.Double(x, y);
+                    continue;
+                }
+
+                // DRAW: stroke path — half-width comes from the aperture itself
+                double strokeRadius = (aperture != null) ? aperture.getStrokeWidth() / 2.0 : 0.0;
+
+                if (op.getType() == DrawingOperation.Type.DRAW
+                        && op.getInterpolationPoint() != null && penPos != null) {
+                    // Arc DRAW → full swept-arc bounding box
+                    Point2D transformedInterp = new Point2D.Double();
+                    blockTransform.deltaTransform(op.getInterpolationPoint(), transformedInterp);
+                    expandArcBounds(penPos, new Point2D.Double(x, y),
+                                    transformedInterp, op.isClockwise(),
+                                    strokeRadius, extents);
+                } else if (op.getType() == DrawingOperation.Type.DRAW) {
+                    // Linear DRAW: expand at each endpoint by stroke half-width
+                    expandPointExtent(x, y, strokeRadius, extents);
+                    if (penPos != null) {
+                        expandPointExtent(penPos.x, penPos.y, strokeRadius, extents);
+                    }
+                }
+                // MOVE: update penPos only, no drawing
+
+                penPos = new Point2D.Double(x, y);
+
+            } else if (item instanceof RegionPath) {
+                RegionPath region = (RegionPath) item;
+                AffineTransform combined = new AffineTransform();
+                combined.translate(dx, dy);
+                combined.concatenate(blockTransform);
+                PathIterator pi = region.getPath().getPathIterator(combined);
+                double[] coords = new double[6];
+                while (!pi.isDone()) {
+                    int type = pi.currentSegment(coords);
+                    if (type != PathIterator.SEG_CLOSE) {
+                        extents[0] = Math.min(extents[0], coords[0]);
+                        extents[1] = Math.max(extents[1], coords[0]);
+                        extents[2] = Math.min(extents[2], coords[1]);
+                        extents[3] = Math.max(extents[3], coords[1]);
+                    }
+                    pi.next();
+                }
+                penPos = null; // pen position undefined after a region
+
+            } else if (item instanceof BlockOperation) {
+                BlockOperation block = (BlockOperation) item;
+                int rX = block.getRepeatX() != null ? block.getRepeatX() : 1;
+                int rY = block.getRepeatY() != null ? block.getRepeatY() : 1;
+                double stepI = block.getOffsetI() != null ? block.getOffsetI() : 0;
+                double stepJ = block.getOffsetJ() != null ? block.getOffsetJ() : 0;
+                for (int iy = 0; iy < rY; iy++) {
+                    for (int ix = 0; ix < rX; ix++) {
+                        expandBounds(block.getOperations(),
+                                     dx + ix * stepI, dy + iy * stepJ,
+                                     blockTransform, extents);
+                    }
+                }
+                penPos = null; // pen position undefined after a block
+            }
+        }
+    }
+
+    /** Expand extents by a point ± radius. */
+    private static void expandPointExtent(double x, double y, double r,
+                                          double[] extents) {
+        extents[0] = Math.min(extents[0], x - r);
+        extents[1] = Math.max(extents[1], x + r);
+        extents[2] = Math.min(extents[2], y - r);
+        extents[3] = Math.max(extents[3], y + r);
+    }
+
+    /**
+     * Expand extents to enclose a circular arc (including stroke half-width).
+     *
+     * <p>The arc extremes occur at the start/end points and at any cardinal
+     * angles (0°, 90°, 180°, 270°) that fall within the swept arc.</p>
+     */
+    private static void expandArcBounds(Point2D start, Point2D end,
+                                        Point2D centerOffset,
+                                        boolean clockwise,
+                                        double strokeRadius,
+                                        double[] extents) {
+        double cx = start.getX() + centerOffset.getX();
+        double cy = start.getY() + centerOffset.getY();
+        double radius = start.distance(cx, cy);
+
+        // Always include start and end with stroke
+        expandPointExtent(start.getX(), start.getY(), strokeRadius, extents);
+        expandPointExtent(end.getX(), end.getY(), strokeRadius, extents);
+
+        double startAngle = Math.atan2(start.getY() - cy, start.getX() - cx);
+        double endAngle   = Math.atan2(end.getY()   - cy, end.getX()   - cx);
+
+        // Full circle when start ≈ end
+        boolean fullCircle =
+                start.distanceSq(end.getX(), end.getY()) < 1e-12;
+
+        // Cardinal directions: 0° → +X, 90° → +Y, 180° → −X, 270° → −Y
+        double[] cardinals = { 0, Math.PI / 2, Math.PI, -Math.PI / 2 };
+        double[][] offsets  = {
+            { radius, 0 }, { 0, radius }, { -radius, 0 }, { 0, -radius }
+        };
+
+        for (int i = 0; i < 4; i++) {
+            if (fullCircle || angleInArc(cardinals[i], startAngle,
+                                         endAngle, clockwise)) {
+                expandPointExtent(cx + offsets[i][0], cy + offsets[i][1],
+                                  strokeRadius, extents);
+            }
+        }
+    }
+
+    /**
+     * Test whether {@code angle} lies within the arc swept from
+     * {@code startAngle} to {@code endAngle}.
+     *
+     * @param clockwise true = CW (G02, decreasing angle),
+     *                  false = CCW (G03, increasing angle)
+     */
+    private static boolean angleInArc(double angle, double startAngle,
+                                      double endAngle, boolean clockwise) {
+        angle      = normalizeAngle(angle);
+        startAngle = normalizeAngle(startAngle);
+        endAngle   = normalizeAngle(endAngle);
+
+        if (clockwise) {
+            // CW sweep: angles decrease from start to end
+            if (startAngle >= endAngle) {
+                return angle <= startAngle && angle >= endAngle;
+            } else {
+                return angle <= startAngle || angle >= endAngle;
+            }
+        } else {
+            // CCW sweep: angles increase from start to end
+            if (endAngle >= startAngle) {
+                return angle >= startAngle && angle <= endAngle;
+            } else {
+                return angle >= startAngle || angle <= endAngle;
+            }
+        }
+    }
+
+    /** Normalize an angle to [0, 2π). */
+    private static double normalizeAngle(double a) {
+        a = a % (2 * Math.PI);
+        if (a < 0) a += 2 * Math.PI;
+        return a;
+    }
+
     /**
      * Render this context to a GerberOutputTarget (visitor pattern).
      * Entry point: renders all top-level operations with zero offset.
@@ -554,10 +805,26 @@ public class GerberContext {
      * block adds the offsets together automatically.
      */
     private void renderItems(List<Object> items, double dx, double dy, GerberOutputTarget target) {
+        renderItems(items, dx, dy, target, null, null, null);
+    }
+
+    /**
+     * Render items with an outer block-aperture transformation.
+     * When a block aperture is flashed with LM / LR / LS, those parameters are
+     * forwarded here so that every inner coordinate is mirrored, rotated, and
+     * scaled about the block's origin before being translated to the flash
+     * position.
+     */
+    private void renderItems(List<Object> items, double dx, double dy,
+                             GerberOutputTarget target,
+                             Mirror outerMirroring, Double outerRotation, Double outerScaling) {
+
+        AffineTransform blockTransform = buildBlockTransform(outerMirroring, outerRotation, outerScaling);
+        boolean flipArcDirection = shouldFlipArcDirection(outerMirroring);
 
         // Flatten in source order (expands SR repetitions)
         List<Object> allItems = new ArrayList<>();
-        flattenTopLevel(items, allItems, dx, dy);
+        flattenTopLevel(items, allItems, dx, dy, blockTransform, flipArcDirection);
 
         // Accumulated linear path and the polarity it was started under
         Path2D.Double currentPath = new Path2D.Double();
@@ -603,9 +870,12 @@ public class GerberContext {
                     lastApertureId = null;
 
                     if (aperture instanceof BlockAperture) {
-                        // Replay the block's operations at the flash position
+                        // Replay the block's operations at the flash position,
+                        // applying the flash operation's LM / LR / LS transformations
+                        // to every inner coordinate about the block's origin.
                         BlockAperture block = (BlockAperture) aperture;
-                        renderItems(block.getOperations(), point.getX(), point.getY(), target);
+                        renderItems(block.getOperations(), point.getX(), point.getY(), target,
+                                    op.getMirroring(), op.getRotation(), op.getScaling());
                     } else {
                         renderAperture(aperture, point, target, op.getPolarity());
                     }

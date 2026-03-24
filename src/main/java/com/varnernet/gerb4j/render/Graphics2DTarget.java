@@ -21,7 +21,8 @@ public class Graphics2DTarget implements GerberOutputTarget {
     private AffineTransform baseTransform;
     private AffineTransform currentTransform;
     
-    // Store bounds for Y-axis coordinate transformation
+    // Store bounds for coordinate transformation
+    private double minX = Double.POSITIVE_INFINITY;
     private double minY = Double.POSITIVE_INFINITY;
     private double maxY = Double.NEGATIVE_INFINITY;
     
@@ -49,10 +50,39 @@ public class Graphics2DTarget implements GerberOutputTarget {
      */
     public Graphics2DTarget(Graphics2D g2d, double scale, Color darkColor, Color clearColor, 
                            double minY, double maxY) {
+        this(g2d, scale, darkColor, clearColor,
+             Double.POSITIVE_INFINITY, minY, maxY);
+    }
+
+    /**
+     * Constructor with full Gerber-space bounds for coordinate transformation.
+     *
+     * <p>Translates the Gerber coordinate origin so that {@code (minX, minY)}
+     * maps to the bottom-left of the Graphics2D viewport, and flips the Y axis
+     * so that Gerber Y-up becomes screen Y-down.</p>
+     *
+     * @param g2d        The Graphics2D context (caller should pre-translate for margins)
+     * @param scale      Scale factor (pixels per Gerber unit)
+     * @param darkColor  Color for DARK polarity
+     * @param clearColor Color for CLEAR polarity
+     * @param bounds     Gerber-space bounding rectangle
+     */
+    public Graphics2DTarget(Graphics2D g2d, double scale, Color darkColor, Color clearColor,
+                           Rectangle2D bounds) {
+        this(g2d, scale, darkColor, clearColor,
+             bounds.getMinX(), bounds.getMinY(), bounds.getMaxY());
+    }
+
+    /**
+     * Internal constructor — all others delegate here.
+     */
+    private Graphics2DTarget(Graphics2D g2d, double scale, Color darkColor, Color clearColor,
+                            double minX, double minY, double maxY) {
         this.g2d = g2d;
         this.scale = scale;
         this.darkColor = darkColor;
         this.clearColor = clearColor;
+        this.minX = minX;
         this.minY = minY;
         this.maxY = maxY;
         
@@ -60,9 +90,9 @@ public class Graphics2DTarget implements GerberOutputTarget {
         this.baseTransform = g2d.getTransform();
         this.currentTransform = new AffineTransform(baseTransform);
         
-        // Apply Y-axis flip transformation if we have valid bounds
+        // Apply coordinate transformation if we have valid bounds
         if (minY < Double.POSITIVE_INFINITY && maxY > Double.NEGATIVE_INFINITY) {
-            applyYAxisFlip();
+            applyCoordinateTransform();
         }
         
         // Set up rendering hints
@@ -74,27 +104,26 @@ public class Graphics2DTarget implements GerberOutputTarget {
     }
     
     /**
-     * Apply Y-axis flip transformation to convert from Gerber coordinates to screen coordinates.
-     * 
-     * Gerber: Y increases upward
-     * Screen: Y increases downward
-     * 
-     * Transformation:
-     * 1. Translate to shift coordinates
-     * 2. Flip Y axis (scale by -1)
+     * Apply coordinate transformation from Gerber space to screen space.
+     *
+     * <ul>
+     *   <li>Translates so that {@code (minX, maxY)} maps to screen {@code (0, 0)}</li>
+     *   <li>Flips Y so that Gerber Y-up becomes screen Y-down</li>
+     * </ul>
      */
-    private void applyYAxisFlip() {
-        AffineTransform flipTransform = new AffineTransform();
+    private void applyCoordinateTransform() {
+        AffineTransform t = new AffineTransform();
         
-        // First, translate: move maxY to 0 (so the top of the board starts at Y=0 in screen coords)
-        flipTransform.translate(0, maxY * scale);
+        // Translate: shift minX to 0, shift maxY to 0 (before the Y-flip)
+        double dx = (minX < Double.POSITIVE_INFINITY) ? -minX * scale : 0;
+        t.translate(dx, maxY * scale);
         
-        // Then flip Y: scale Y by -1 to reverse direction
-        flipTransform.scale(1, -1);
+        // Flip Y: scale Y by -1 to reverse direction
+        t.scale(1, -1);
         
-        // Apply transform to baseTransform and get the result
+        // Compose with the existing base transform
         AffineTransform newBaseTransform = new AffineTransform(baseTransform);
-        newBaseTransform.concatenate(flipTransform);
+        newBaseTransform.concatenate(t);
         
         baseTransform = newBaseTransform;
         currentTransform = new AffineTransform(newBaseTransform);
@@ -197,23 +226,12 @@ public class Graphics2DTarget implements GerberOutputTarget {
         
         setColor(g2d, polarity);
         
-        // Use aperture diameter as stroke width
-        if (aperture instanceof CircleAperture) {
-            CircleAperture circle = (CircleAperture) aperture;
-            float strokeWidth = (float) (circle.getDiameter() * scale);
-            g2d.setStroke(new BasicStroke(
-                strokeWidth,
-                BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND
-            ));
-        } else {
-            // Default stroke width
-            g2d.setStroke(new BasicStroke(
-                (float) (0.1 * scale),
-                BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND
-            ));
-        }
+        float strokeWidth = (float) (aperture.getStrokeWidth() * scale);
+        g2d.setStroke(new BasicStroke(
+            strokeWidth > 0 ? strokeWidth : 1.0f,
+            BasicStroke.CAP_ROUND,
+            BasicStroke.JOIN_ROUND
+        ));
         
         // Scale the path
         AffineTransform pathTransform = new AffineTransform();
@@ -368,21 +386,12 @@ public class Graphics2DTarget implements GerberOutputTarget {
         );
         
         // Stroke width from aperture
-        if (aperture instanceof CircleAperture) {
-            CircleAperture circle = (CircleAperture) aperture;
-            float strokeWidth = (float) (circle.getDiameter() * scale);
-            g2d.setStroke(new BasicStroke(
-                strokeWidth,
-                BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND
-            ));
-        } else {
-            g2d.setStroke(new BasicStroke(
-                (float) (0.1 * scale),
-                BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND
-            ));
-        }
+        float strokeWidth = (float) (aperture.getStrokeWidth() * scale);
+        g2d.setStroke(new BasicStroke(
+            strokeWidth > 0 ? strokeWidth : 1.0f,
+            BasicStroke.CAP_ROUND,
+            BasicStroke.JOIN_ROUND
+        ));
         
         g2d.draw(arc);
         

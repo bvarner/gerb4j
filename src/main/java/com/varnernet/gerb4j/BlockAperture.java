@@ -1,5 +1,6 @@
 package com.varnernet.gerb4j;
 
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,5 +33,10 @@ public class BlockAperture extends Aperture {
     public List<Object> getOperations() {
         return new ArrayList<>(operations);
     }
-}
 
+    /** Block aperture bounds depend on contained operations and flash context; not computable here. */
+    @Override
+    public Rectangle2D getBounds() {
+        return null;
+    }
+}

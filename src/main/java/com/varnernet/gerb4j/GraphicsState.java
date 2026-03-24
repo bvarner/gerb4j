@@ -1,23 +1,24 @@
 package com.varnernet.gerb4j;
 
 import java.awt.geom.Point2D;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
- * Represents a complete graphics state in the Gerber rendering pipeline.
- * 
- * Per Ucamco specification page 15, graphics state includes:
- * - Current point (X, Y)
- * - Current aperture (Dnn)
- * - Polarity (LP)
- * - Mirroring (LM)
- * - Rotation (LR)
- * - Scaling (LS)
- * - Plot state (G01/G02/G03)
- * - Aperture definitions (AD)
- * 
- * Graphics state is saved/restored when entering/exiting blocks (AB, SR, G36/G37).
+ * Represents the graphics state in the Gerber rendering pipeline.
+ *
+ * Per Ucamco specification page 15, the graphics state saved/restored
+ * on block entry/exit (AB, SR) includes:
+ * <ul>
+ *   <li>Current point (X, Y)</li>
+ *   <li>Current aperture selection (Dnn)</li>
+ *   <li>Polarity (LP)</li>
+ *   <li>Mirroring (LM)</li>
+ *   <li>Rotation (LR)</li>
+ *   <li>Scaling (LS)</li>
+ *   <li>Plot state (G01/G02/G03)</li>
+ * </ul>
+ *
+ * Note: Aperture <em>definitions</em> (AD, AB) are global and are
+ * <strong>not</strong> part of the graphics state.
  */
 public class GraphicsState {
     public Point2D currentPoint;
@@ -28,11 +29,8 @@ public class GraphicsState {
     public Double scaling;
     public PlotState plotState;
     
-    // Aperture definitions active in this state
-    public Map<String, Aperture> apertureDictionary;
-    
     /**
-     * Create a new graphics state with default values
+     * Create a new graphics state with default values.
      */
     public GraphicsState() {
         this.currentPoint = null;
@@ -42,11 +40,10 @@ public class GraphicsState {
         this.rotation = null;
         this.scaling = null;
         this.plotState = PlotState.MOVE;
-        this.apertureDictionary = new HashMap<>();
     }
     
     /**
-     * Create a copy of another graphics state (for stack push)
+     * Create a copy of another graphics state (for stack push).
      */
     public GraphicsState(GraphicsState other) {
         this.currentPoint = other.currentPoint != null ? 
@@ -57,8 +54,6 @@ public class GraphicsState {
         this.rotation = other.rotation;
         this.scaling = other.scaling;
         this.plotState = other.plotState;
-        // Deep copy aperture dictionary
-        this.apertureDictionary = new HashMap<>(other.apertureDictionary);
     }
     
     @Override
@@ -69,4 +64,3 @@ public class GraphicsState {
         );
     }
 }
-

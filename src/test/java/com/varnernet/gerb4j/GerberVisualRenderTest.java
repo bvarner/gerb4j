@@ -1,6 +1,7 @@
 package com.varnernet.gerb4j;
 
 import java.awt.*;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -8,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import javax.imageio.ImageIO;
@@ -19,7 +19,6 @@ import org.parboiled.Parboiled;
 import org.parboiled.Rule;
 import org.parboiled.parserunners.ReportingParseRunner;
 import org.parboiled.support.ParsingResult;
-import org.parboiled.support.ParseTreeUtils;
 
 import com.varnernet.gerb4j.render.Graphics2DTarget;
 
@@ -47,9 +46,11 @@ public class GerberVisualRenderTest {
     // 100 DPI is typical for screen viewing, 300+ for printing
     private static final double RENDER_DPI = 150.0;
     
-    // Margin around the board (as percentage of board dimensions)
-    // E.g., 0.1 = 10% margin on each side
-    private static final double MARGIN_PERCENTAGE = 0.1;
+    // Fixed pixel margin around the outside of the gerber extents
+    private static final int MARGIN_PX = 10;
+    
+    // Margin background color
+    private static final Color MARGIN_COLOR = Color.GRAY;
     
     @BeforeClass
     public static void setUpClass() throws IOException {
@@ -112,71 +113,70 @@ public class GerberVisualRenderTest {
 
     /**
      * Render a single Gerber file to PNG.
-     * 
-     * The canvas size and scale are calculated based on:
-     * 1. The bounding box of all drawing operations
-     * 2. The board's physical units (MM or IN)
-     * 3. The desired rendering DPI
-     * 
+     *
+     * The canvas is sized so that the gerber extents fill the interior at the
+     * requested DPI, surrounded by a fixed-width grey margin so the full
+     * board edge is always visible.
+     *
      * @param gerberFile The .gbr file to render
      * @throws IOException If file I/O fails
      */
     private void renderGerberToPng(File gerberFile) throws IOException {
-        // Read the Gerber file content
-        String gerberContent = Files.readString(gerberFile.toPath());
+        // Read and strip whitespace (same as other tests)
+        String gerberContent = Files.readString(gerberFile.toPath()).replaceAll("\\s+", "");
         
-        // Remove whitespace, just like other tests do
-        gerberContent = gerberContent.replaceAll("\\s+", "");
-        
-        // Parse the Gerber file using the helper method
+        // Parse
         GerberParser parser = Parboiled.createParser(GerberParser.class);
         GerberContext context;
         try {
             context = parseAs(gerberContent, parser.Start());
         } catch (AssertionError e) {
-            // Parsing failed - still create a minimal rendering
             System.err.println("Warning: Parse failed for " + gerberFile.getName() + ", creating blank render");
             context = new GerberContext();
         }
         
-        // Calculate bounding box and optimal canvas size
-        BoundingBoxCalculator.BoundingBox bounds = BoundingBoxCalculator.calculateBounds(context);
-        
-        boolean isMetric = context.getUnit() == Mode.MM;
-        int[] canvasSize;
-        double scale;
-        
-        if (!bounds.isValid()) {
-            // No valid bounds, create default
-            bounds.minX = 0;
-            bounds.maxX = 100;
-            bounds.minY = 0;
-            bounds.maxY = 100;
+        // Gerber extents in gerber-coordinate space
+        Rectangle2D.Double bounds = context.getBounds();
+        if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0) {
+            bounds = new Rectangle2D.Double(0, 0, 100, 100);
         }
         
-        // Add margin around board
-        bounds.addMargin(MARGIN_PERCENTAGE);
+        // Convert gerber extents to pixels
+        boolean isMetric = context.getUnit() == Mode.MM;
+        int[] boardPixels = calculateBoardPixelSize(bounds, RENDER_DPI, isMetric);
+        int boardW = boardPixels[0];
+        int boardH = boardPixels[1];
         
-        // Calculate optimal canvas size based on DPI
-        canvasSize = BoundingBoxCalculator.calculateOptimalCanvasSize(bounds, RENDER_DPI, isMetric);
+        // Full canvas = board area + margin on each side
+        int canvasW = boardW + 2 * MARGIN_PX;
+        int canvasH = boardH + 2 * MARGIN_PX;
         
-        // Calculate scale factor
-        scale = BoundingBoxCalculator.calculateScaleFactor(bounds, canvasSize[0], canvasSize[1]);
+        // Scale factor: pixels per gerber unit
+        double scale = calculateScaleFactor(bounds, boardW, boardH);
         
-        // Create a BufferedImage canvas with calculated dimensions
-        BufferedImage image = createCanvas(canvasSize[0], canvasSize[1]);
+        // Create canvas: fill grey (margin), then white (board area)
+        BufferedImage image = new BufferedImage(canvasW, canvasH, BufferedImage.TYPE_INT_RGB);
         Graphics2D g2d = image.createGraphics();
         
         try {
-            // Configure graphics for rendering
             setupGraphics(g2d);
             
-            // Create Graphics2DTarget with calculated scale and Y-axis bounds for coordinate transformation
-            Graphics2DTarget target = new Graphics2DTarget(g2d, scale, Color.BLACK, Color.WHITE,
-                                                           bounds.minY, bounds.maxY);
+            // Grey margin background
+            g2d.setColor(MARGIN_COLOR);
+            g2d.fillRect(0, 0, canvasW, canvasH);
             
-            // Render the parsed content to the graphics context
-            renderContextToGraphics(context, target);
+            // White board area
+            g2d.setColor(Color.WHITE);
+            g2d.fillRect(MARGIN_PX, MARGIN_PX, boardW, boardH);
+            
+            // Offset the origin so the target renders into the board area
+            g2d.translate(MARGIN_PX, MARGIN_PX);
+            
+            // Create target with full gerber bounds for coordinate mapping
+            Graphics2DTarget target = new Graphics2DTarget(g2d, scale, Color.BLACK, Color.WHITE, bounds);
+            
+            // Render
+            context.render(target);
             
             // Save as PNG
             String outputFileName = gerberFile.getName().replaceAll("\\.gbr$", "_rendered.png");
@@ -189,20 +189,6 @@ public class GerberVisualRenderTest {
     }
 
     /**
-     * Create a white canvas for rendering with specified dimensions.
-     * @param width Canvas width in pixels
-     * @param height Canvas height in pixels
-     */
-    private BufferedImage createCanvas(int width, int height) {
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = image.createGraphics();
-        g.setColor(Color.WHITE);
-        g.fillRect(0, 0, width, height);
-        g.dispose();
-        return image;
-    }
-
-    /**
      * Configure graphics rendering hints for quality and performance.
      */
     private void setupGraphics(Graphics2D g2d) {
@@ -211,19 +197,6 @@ public class GerberVisualRenderTest {
         g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
     }
 
-    /**
-     * Render the parsed GerberContext to Graphics2D using the visitor pattern.
-     * 
-     * The GerberContext has a render() method that takes a GerberOutputTarget.
-     * This allows rendering to any target (Graphics2D, SVG, PDF, etc.) without
-     * the context needing to know about the specific rendering mechanism.
-     */
-    private void renderContextToGraphics(GerberContext context, Graphics2DTarget target) {
-        if (context != null) {
-            // Use the context's render method which plays back all operations
-            context.render(target);
-        }
-    }
 
     /**
      * Helper method to parse Gerber content using a Rule.
@@ -237,5 +210,49 @@ public class GerberVisualRenderTest {
         }
         assertTrue("Parse failed", result.matched);
         return result.resultValue;
+    }
+
+    /**
+     * Scale factor: pixels per gerber unit so the bounds fill exactly
+     * {@code boardWidth × boardHeight} pixels.
+     */
+    private static double calculateScaleFactor(Rectangle2D bounds, int boardWidth, int boardHeight) {
+        if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0) {
+            return 1.0;
+        }
+        return Math.min(boardWidth / bounds.getWidth(),
+                        boardHeight / bounds.getHeight());
+    }
+
+    /**
+     * Convert gerber extents to pixel dimensions at the given DPI.
+     * Returns {@code [width, height]} clamped to [200, 4096].
+     */
+    private static int[] calculateBoardPixelSize(Rectangle2D bounds, double dpi, boolean metricUnits) {
+        if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0) {
+            return new int[]{800, 800};
+        }
+
+        double toInches = metricUnits ? 1.0 / 25.4 : 1.0;
+        int width  = (int) Math.ceil(bounds.getWidth()  * toInches * dpi);
+        int height = (int) Math.ceil(bounds.getHeight() * toInches * dpi);
+
+        // Ensure minimum size, maintaining aspect ratio
+        int minSize = 200;
+        if (width < minSize || height < minSize) {
+            double s = Math.max(minSize / (double) width, minSize / (double) height);
+            width  = (int) (width  * s);
+            height = (int) (height * s);
+        }
+
+        // Cap at reasonable maximum
+        int maxSize = 4096;
+        if (width > maxSize || height > maxSize) {
+            double s = Math.min(maxSize / (double) width, maxSize / (double) height);
+            width  = (int) (width  * s);
+            height = (int) (height * s);
+        }
+
+        return new int[]{width, height};
     }
 }

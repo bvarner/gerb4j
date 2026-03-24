@@ -9,7 +9,6 @@ import org.parboiled.support.Var;
 
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import com.varnernet.gerb4j.render.DrawingOperation;
@@ -672,14 +671,6 @@ public class GerberParser extends BaseParser<Object> {
                         rotation.get(), holeDiameter.get())));
     }
 
-    Rule TemplateCall(final Var<Aperture> result, final Var<String> identifier) {
-        Var<String> macroName = new Var<>();
-        Var<List<String>> parameters = new Var<>(new ArrayList<>());
-
-        return Sequence(Name(macroName),
-                Optional(Ch(','), AppendDecimalToList(parameters), ZeroOrMore(Ch('X'), AppendDecimalToList(parameters))),
-                result.set(new TemplateAperture(identifier.get(), macroName.get(), parameters.get())));
-    }
 
 
     Rule AM() {
@@ -765,13 +756,16 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     /**
-     * Orig MacroVariable for original tests - just parsing without capturing
+     * Matches a macro variable reference: {@code $N} where N is a positive integer.
+     * Variable {@code $0} is not valid per the PEG specification.
      */
     Rule MacroVariable() {
         return Sequence(Ch('$'),
                 FirstOf(
-                        CharRange('1', '9'),
-                        OneOrMore(Digit())
+                        // Leading zeros then non-zero digit then optional trailing digits: e.g. $010, $0234
+                        Sequence(OneOrMore(Ch('0')), CharRange('1', '9'), ZeroOrMore(Digit())),
+                        // Non-zero digit then optional trailing digits: e.g. $1, $10, $99
+                        Sequence(CharRange('1', '9'), ZeroOrMore(Digit()))
                 ));
     }
 
@@ -925,10 +919,11 @@ public class GerberParser extends BaseParser<Object> {
                             // Strip "D" prefix from the aperture identifier
                             String id = blockId.get() != null
                                     ? blockId.get().substring(1) : null;
+                            ctx.popGraphicsState();
                             if (id != null) {
+                                // Register in the global aperture dictionary
                                 ctx.addAperture(id, new BlockAperture(id, ops));
                             }
-                            ctx.popGraphicsState();
                         }
                         return true;
                     }
@@ -971,16 +966,15 @@ public class GerberParser extends BaseParser<Object> {
                         GerberContext ctx = currentParsingContext.get();
                         if (ctx != null) {
                             java.util.List<Object> ops = ctx.popOperationScope();
+                            ctx.popGraphicsState();
                             com.varnernet.gerb4j.render.BlockOperation block =
-                                new com.varnernet.gerb4j.render.BlockOperation(
-                                    com.varnernet.gerb4j.render.BlockOperation.BlockType.STEP_AND_REPEAT);
+                                new com.varnernet.gerb4j.render.BlockOperation();
                             block.setSRParameters(repeatX.get(), repeatY.get(),
                                                   offsetI.get(), offsetJ.get());
                             for (Object op : ops) {
                                 block.addOperation(op);
                             }
                             ctx.recordBlockOperation(block);
-                            ctx.popGraphicsState();
                         }
                         return true;
                     }
@@ -988,11 +982,6 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
-    /**
-     * Step And Repeat
-     *
-     * @return
-     */
     Rule SROpen(final Var<Integer> repeatX, final Var<Integer> repeatY, 
                 final Var<Double> offsetI, final Var<Double> offsetJ) {
         Var<String> offsetIStr = new Var<>();
@@ -1071,12 +1060,12 @@ public class GerberParser extends BaseParser<Object> {
 
     Rule TD() {
         return Sequence(String("%TD"),
-                FirstOf(
+                Optional(FirstOf(
                         FileAttributeName(),
                         ApertureAttributeName(),
                         ObjectAttributeName(),
                         UserName()
-                ),
+                )),
                 String("*%")
         );
     }
@@ -1107,9 +1096,10 @@ public class GerberParser extends BaseParser<Object> {
         return FirstOf(
                 String(".N"),
                 String(".P"),
-                Sequence(String(".C"), String(",")),
+                Sequence(String(".C"), Test(String(","))),
                 String(".CRot"),
                 String(".CMfr"),
+                String(".CMPN"),
                 String(".CVal"),
                 String(".CMnt"),
                 String(".CFtp"),
@@ -1126,24 +1116,14 @@ public class GerberParser extends BaseParser<Object> {
         return CharRange('0', '9');
     }
 
-/*
-    The UCamco specification claims that a Dnn() uses the unsigned_integer spec in section 4.6 Set Current Aperture Dnn.
-    However, the actual PEG format never references this rule, as it imposes a more-strict match against Aperture names
-    to avoid aperture definitions < 10.
-
-    For the sake of my code coverage metrics and 'correctness' in this file, I'm commenting out this Rule.
-
-    Rule UnsignedInteger() {
-        return OneOrMore(Digit());
-    }
-*/
 
     Rule PositiveInteger(final Var<Integer> result) {
         return Sequence(OneOrMore(Digit()), result.set(Integer.parseInt(match())));
     }
 
     Rule Integer(final Var<Integer> result) {
-        return Sequence(Optional(AnyOf("+-")), OneOrMore(Digit()), result.set(Integer.parseInt(match())));
+        Var<String> sign = new Var<>("");
+        return Sequence(Optional(Sequence(AnyOf("+-"), sign.set(match()))), OneOrMore(Digit()), result.set(Integer.parseInt(sign.get() + match())));
     }
 
     Rule UnsignedDecimal(Var<String> result) {
@@ -1163,12 +1143,13 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule Decimal(Var<String> result) {
+        Var<String> sign = new Var<>("");
         return Sequence(
-                Optional(AnyOf("+-")),
+                Optional(Sequence(AnyOf("+-"), sign.set(match()))),
                 FirstOf(
                         Sequence(OneOrMore(Digit()), Optional(Ch('.'), ZeroOrMore(Digit()))),
                         Sequence(Ch('.'), OneOrMore(Digit()))
-                ), result.set(match()));
+                ), result.set(sign.get() + match()));
     }
 
     /**
@@ -1201,11 +1182,5 @@ public class GerberParser extends BaseParser<Object> {
 
     Rule AField() {
         return ZeroOrMore(new AnyExceptMatcher(new char[]{'*', '%', ','}));
-    }
-
-    public boolean replaceTop(final Object v) {
-        pop();
-        push(v);
-        return true;
     }
 }

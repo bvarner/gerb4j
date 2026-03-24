@@ -1,43 +1,42 @@
 package com.varnernet.gerb4j;
 
-import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 
 public class PolygonAperture extends Aperture {
-    private final Double outerDiameter;
-    private final Double vertices;
-    private final Double rotation;
-    private final Double holeDiameter;
+    private final double outerDiameter;
+    private final int vertices;
+    private final double rotation;
+    private final double holeDiameter;
 
-    public PolygonAperture(final String id, final String outerDiameter, final String vertices, final String rotation, final String holeDiameter) {
+    public PolygonAperture(final String id, final String outerDiameter, final String vertices,
+                           final String rotation, final String holeDiameter) {
         super(id);
         this.outerDiameter = Double.parseDouble(outerDiameter);
-        this.vertices = Double.parseDouble(vertices);
-        if (null == rotation) {
-            this.rotation = 0d;
-        } else {
-            this.rotation = Double.parseDouble(rotation);
-        }
-        if (null == holeDiameter) {
-            this.holeDiameter = 0d;
-        } else {
-            this.holeDiameter = Double.parseDouble(holeDiameter);
-        }
-        this.setOrigin(new Point2D.Double(this.outerDiameter / 2, this.outerDiameter / 2));
+        this.vertices = (int) Double.parseDouble(vertices);
+        this.rotation = (rotation == null) ? 0.0 : Double.parseDouble(rotation);
+        this.holeDiameter = (holeDiameter == null) ? 0.0 : Double.parseDouble(holeDiameter);
     }
 
-    public Double getDiameter() {
+    public double getDiameter() {
         return outerDiameter;
     }
 
     public int getNumVertices() {
-        return vertices.intValue();
+        return vertices;
     }
 
-    public Double getRotation() {
+    public double getRotation() {
         return rotation;
     }
 
-    public Double getHoleDiameter() {
+    public double getHoleDiameter() {
         return holeDiameter;
+    }
+
+    /** Bounds centred at (0,0) — circumscribed circle of the polygon. */
+    @Override
+    public Rectangle2D getBounds() {
+        double r = outerDiameter / 2.0;
+        return new Rectangle2D.Double(-r, -r, outerDiameter, outerDiameter);
     }
 }

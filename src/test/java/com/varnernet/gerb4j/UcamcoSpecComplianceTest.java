@@ -216,7 +216,7 @@ public class UcamcoSpecComplianceTest {
     }
 
     /**
-     * Test: Transformation Stack (LP, LM, LR, LS)
+    /**
      * Multiple transformations can be applied together
      */
     @Test
@@ -234,6 +234,32 @@ public class UcamcoSpecComplianceTest {
         assertEquals("Mirroring should be XY", Mirror.XY, ctx.getMirroring());
         assertEquals("Rotation should be 45", Double.valueOf(45.0), ctx.getRotation());
         assertEquals("Scaling should be 1.5", Double.valueOf(1.5), ctx.getScaling());
+    }
+
+    /**
+     * TD with no attribute name should delete all attributes (per spec: name is optional)
+     */
+    @Test
+    public void testTD_DeleteAll() {
+        String input = "%FSLAX26Y26*%\n%MOMM*%\n" +
+                       "%TD*%\n" +
+                       "M02*";
+
+        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        assertNotNull(ctx);
+    }
+
+    /**
+     * TO with .C attribute should parse correctly (lookahead for comma, not consuming it)
+     */
+    @Test
+    public void testTO_ComponentAttribute() {
+        String input = "%FSLAX26Y26*%\n%MOMM*%\n" +
+                       "%TO.C,R1*%\n" +
+                       "M02*";
+
+        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        assertNotNull(ctx);
     }
 }
 

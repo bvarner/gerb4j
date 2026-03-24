@@ -121,6 +121,22 @@ public class ApertureTransformationTest {
     }
 
     @Test
+    public void testLR_NegativeRotation() {
+        // Negative rotation angle
+        String input = "%FSLAX36Y36*%\n%MOMM*%\n%LR-45*%\nM02*".replaceAll("\\s+", "");
+        GerberContext ctx = parseStart(input);
+        assertEquals(Double.valueOf(-45.0), ctx.getRotation());
+    }
+
+    @Test
+    public void testLR_NegativeDecimalRotation() {
+        // Negative decimal rotation angle
+        String input = "%FSLAX36Y36*%\n%MOMM*%\n%LR-12.5*%\nM02*".replaceAll("\\s+", "");
+        GerberContext ctx = parseStart(input);
+        assertEquals(Double.valueOf(-12.5), ctx.getRotation());
+    }
+
+    @Test
     public void testLR_MultipleChanges() {
         // Rotation can be changed multiple times
         String input = "%FSLAX36Y36*%\n%MOMM*%\n%LR0*%\n%LR90*%\n%LR45.5*%\nM02*".replaceAll("\\s+", "");

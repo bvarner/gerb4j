@@ -53,11 +53,8 @@ public class MacroApertureRenderer {
             }
         }
 
-        Point2D origin = template.getOrigin();
-        if (origin == null) origin = new Point2D.Double(0, 0);
-
         for (String primitiveDef : macro.getPrimitives()) {
-            renderPrimitive(primitiveDef, flashPoint, origin, evaluatedVars,
+            renderPrimitive(primitiveDef, flashPoint, evaluatedVars,
                     template.getParameters(), target, polarity);
         }
     }
@@ -69,7 +66,6 @@ public class MacroApertureRenderer {
     private void renderPrimitive(
             String primitiveDefinition,
             Point2D flashPoint,
-            Point2D origin,
             Map<Integer, Double> evaluatedVars,
             List<String> parameters,
             GerberOutputTarget target,

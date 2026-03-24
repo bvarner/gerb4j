@@ -1,33 +1,34 @@
 package com.varnernet.gerb4j;
 
-import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 
 public class RectangleAperture extends Aperture {
-    private final Double xSize;
-    private final Double ySize;
-    private final Double holeDiameter;
+    private final double xSize;
+    private final double ySize;
+    private final double holeDiameter;
 
     public RectangleAperture(final String id, final String xSize, final String ySize, final String holeDiameter) {
         super(id);
         this.xSize = Double.parseDouble(xSize);
         this.ySize = Double.parseDouble(ySize);
-        if (null == holeDiameter) {
-            this.holeDiameter = 0d;
-        } else {
-            this.holeDiameter = Double.parseDouble(holeDiameter);
-        }
-        this.setOrigin(new Point2D.Double(this.xSize / 2, this.ySize / 2));
+        this.holeDiameter = (holeDiameter == null) ? 0.0 : Double.parseDouble(holeDiameter);
     }
 
-    public Double getWidth() {
+    public double getWidth() {
         return xSize;
     }
 
-    public Double getHeight() {
+    public double getHeight() {
         return ySize;
     }
 
-    public Double getHoleDiameter() {
+    public double getHoleDiameter() {
         return holeDiameter;
+    }
+
+    /** Bounds centred at (0,0). */
+    @Override
+    public Rectangle2D getBounds() {
+        return new Rectangle2D.Double(-xSize / 2.0, -ySize / 2.0, xSize, ySize);
     }
 }

@@ -572,8 +572,13 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     /**
-     * Template aperture call with macro variable evaluation
-     * Looks up macro in context, evaluates variables with parameters, and returns TemplateAperture
+     * Template aperture call with macro variable evaluation.
+     * Looks up the macro in context, evaluates variables with parameters, and
+     * constructs a fully-initialised {@link TemplateAperture} in one step.
+     *
+     * <p>Per the Gerber specification {@code AM} always precedes {@code AD}, so
+     * the macro is always available at this point.  If it is somehow missing
+     * (malformed file) a bare TemplateAperture with no primitives is produced.</p>
      */
     Rule TemplateCallWithEvaluation(
             final Var<Aperture> result,
@@ -581,43 +586,35 @@ public class GerberParser extends BaseParser<Object> {
             final Var<GerberContext> gerber,
             final Var<String> macroName,
             final Var<List<String>> parameters) {
-        
+
         return Sequence(
                 Name(macroName),
                 Optional(Ch(','), AppendDecimalToList(parameters), ZeroOrMore(Ch('X'), AppendDecimalToList(parameters))),
                 new Action() {
                     @Override
                     public boolean run(Context context) {
-                        // Look up macro in context
                         MacroDefinition macro = gerber.get().getMacro(macroName.get());
-                        
-                        if (macro != null && !parameters.get().isEmpty()) {
-                            // Evaluate macro variables with provided parameters
-                            try {
-                                Map<Integer, Double> evaluatedVars = macro.evaluateVariables(parameters.get());
-                                // Create TemplateAperture with evaluated variables
-                                TemplateAperture aperture = new TemplateAperture(
-                                    identifier.get(), 
-                                    macroName.get(), 
-                                    parameters.get());
-                                // Store evaluated variables for later use
-                                aperture.setEvaluatedVariables(evaluatedVars);
-                                // Set macro for origin calculation
-                                aperture.setMacro(macro);
-                                result.set(aperture);
-                            } catch (Exception e) {
-                                throw new RuntimeException(
-                                    "Failed to evaluate macro " + macroName.get() + 
-                                    " with parameters " + parameters.get() + ": " + e.getMessage(), e);
-                            }
-                        } else {
-                            // No macro or no parameters - just create standard TemplateAperture
-                            TemplateAperture aperture = new TemplateAperture(identifier.get(), macroName.get(), parameters.get());
-                            if (macro != null) {
-                                aperture.setMacro(macro);  // Set macro even without evaluation
-                            }
-                            result.set(aperture);
+
+                        // Evaluate variables if the macro is known and has parameters
+                        Map<Integer, Double> evaluatedVars;
+                        try {
+                            evaluatedVars = (macro != null && !parameters.get().isEmpty())
+                                    ? macro.evaluateVariables(parameters.get())
+                                    : new java.util.HashMap<>();
+                        } catch (Exception e) {
+                            throw new RuntimeException(
+                                    "Failed to evaluate macro " + macroName.get()
+                                    + " with parameters " + parameters.get()
+                                    + ": " + e.getMessage(), e);
                         }
+
+                        // Always use the full constructor — produces a fully-initialised object.
+                        result.set(new TemplateAperture(
+                                identifier.get(),
+                                macroName.get(),
+                                parameters.get(),
+                                macro,
+                                evaluatedVars));
                         return true;
                     }
                 }
@@ -804,9 +801,30 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
-    // Thread-local context to track which GerberContext we're parsing
-    // This is needed because nested rules (like Contour within RegionStatement) 
-    // need to access the context to update region state
+    /**
+     * Thread-local handle to the {@link GerberContext} currently being built.
+     *
+     * <h3>Why this exists</h3>
+     * <p>parboiled operates on a value stack ({@code push}/{@code pop}).  Most rules
+     * pop the context off the stack at entry, mutate it, and push it back on exit.
+     * That works for rules that are <em>sequentially composed</em> via the rule-return
+     * value on the stack.</p>
+     *
+     * <p>Some rules ({@code G01/G02/G03}, {@code RegionStatement}, {@code ABStatement},
+     * {@code SRStatement}) are called as alternatives inside {@code ZeroOrMore(FirstOf(…))}
+     * <em>without</em> the context on the stack — they participate as side-effect-only rules
+     * that do not consume or produce a stack value.  These rules need to access the context
+     * to update interpolation mode, start/end regions, or push/pop operation scopes.</p>
+     *
+     * <p>The thread-local provides a safe, parboiled-compatible way for those rules to reach
+     * the in-progress context without breaking the stack protocol.  It is set when
+     * {@code Start()} creates the context and cleared in the {@code Start()} post-action.</p>
+     *
+     * <h3>Thread safety</h3>
+     * <p>Each call to {@code Parboiled.createParser()} returns a new parser instance which
+     * runs on a single thread, so the thread-local is safe for concurrent use across
+     * independent parse calls.</p>
+     */
     private static final ThreadLocal<GerberContext> currentParsingContext = new ThreadLocal<>();
     
     Rule RegionStatement() {

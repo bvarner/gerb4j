@@ -51,19 +51,25 @@ updated checklist reflecting completed work, standing decisions, and remaining t
 
 ## 4. Unify Macro Primitive Parsing (deduplicate `MacroApertureRenderer` ↔ `MacroPrimitiveParser`)
 
-**Status: ⬜ REMAINING**
+**Status: ✅ DONE**
 
-`MacroApertureRenderer` and `MacroPrimitiveParser` both:
-- Split primitive strings on `,`
-- Switch on the type code (`"1"`, `"20"`, `"21"`, `"4"`, `"5"`, `"7"`)
-- Parse fields with variable substitution
-- Have their own `parseValue()` implementations
-
-**Remaining work:**
-- [ ] Create typed primitive value objects (`CirclePrimitive`, `VectorLinePrimitive`, `CenterLinePrimitive`, `OutlinePrimitive`, `PolygonPrimitive`, `ThermalPrimitive`) each implementing `getBounds()` and `render(flashPoint, target, polarity)`.
-- [ ] Parse primitives once (in a shared parser, or in `MacroDefinition.addPrimitive()`), store typed objects.
-- [ ] Remove raw `String` primitive storage from `MacroDefinition` in favour of the typed objects.
-- [ ] `MacroPrimitiveParser` and the switch in `MacroApertureRenderer` both collapse into the typed objects.
+- New `com.varnernet.gerb4j.macro` sub-package created with:
+  - `MacroPrimitive` interface — `getBounds()` + `render(flashPoint, target, polarity)`
+  - `AbstractMacroPrimitive` — shared `exposed` flag, `effectivePolarity()`, `rotatePoint()` helpers
+  - Six concrete implementations: `CircleMacroPrimitive` (type 1), `VectorLineMacroPrimitive` (type 20),
+    `CenterLineMacroPrimitive` (type 21), `OutlineMacroPrimitive` (type 4),
+    `PolygonMacroPrimitive` (type 5), `ThermalMacroPrimitive` (type 7)
+  - `MacroPrimitiveFactory` — single `parse(MacroDefinition, Map, List)` entry point with one
+    canonical `val()` helper replacing the duplicate `parseValue()` in both deleted classes
+- `TemplateAperture` now pre-parses all primitives in its constructor into an immutable
+  `List<MacroPrimitive>`.  `getBounds()` and `render()` both iterate that list — no
+  raw string processing at render time.
+- `MacroApertureRenderer` deleted.
+- `MacroPrimitiveParser` deleted.
+- `GerberParser.TemplateCallWithEvaluation` updated to always use the full
+  `TemplateAperture(id, name, params, macro, evaluatedVars)` constructor.
+- Two-phase `setMacro()` / `setEvaluatedVariables()` mutators removed (Item 11 remainder
+  simultaneously resolved).
 
 ---
 
@@ -168,17 +174,14 @@ a reasonable convenience and not worth the churn.*
 
 ## 11. `TemplateAperture` Two-Phase Initialization
 
-**Status: 🔶 PARTIALLY DONE**
+**Status: ✅ DONE**
 
-**Done:**
 - Full constructor `TemplateAperture(id, templateName, parameters, macro, evaluatedVariables)`
-  added — produces a fully initialised object in one step.
-- `render()` implemented directly on `TemplateAperture` using the stored `MacroDefinition`.
-- `GerberParser.TemplateCallWithEvaluation` updated to prefer the full constructor.
-
-**Remaining:**
-- [ ] Remove the public `setMacro()` / `setEvaluatedVariables()` mutators once all call sites
-  use the full constructor. (Currently retained for compatibility.)
+  is the only constructor; it produces a fully initialised object in one step.
+- Primitives are pre-parsed into `List<MacroPrimitive>` at construction time.
+- `render()` and `getBounds()` delegate directly to the typed primitive objects.
+- `setMacro()` / `setEvaluatedVariables()` mutators removed.
+- `GerberParser.TemplateCallWithEvaluation` uses the full constructor unconditionally.
 
 ---
 
@@ -233,24 +236,12 @@ the Y-axis flip applied by the base transform — and is not a true duplicate.*
 | `GerberContext.regions` shadow list — kept intentionally so `getRegions()` works without walking the full operation tree; documented in code | ✅ DONE |
 | `BlockOperation.getOperations()` now returns a defensive copy (consistent with `BlockAperture`) | ✅ DONE |
 | `MacroApertureRenderer.renderPrimitive()` silent exception swallow → logged warning on `System.err` | ✅ DONE |
-| Document `ThreadLocal<GerberContext> currentParsingContext` in `GerberParser` | ⬜ REMAINING |
+| Document `ThreadLocal<GerberContext> currentParsingContext` in `GerberParser` | ✅ DONE |
 
 ---
 
-## Remaining Work (priority order)
+## Remaining Work
 
-1. **Item 4** — Unify macro primitive parsing into typed primitive objects.
-   Highest remaining value: eliminates the parallel `MacroApertureRenderer` /
-   `MacroPrimitiveParser` implementations and makes adding new primitive types a
-   single-class change.
-
-2. **Item 11 (remainder)** — Remove `setMacro()` / `setEvaluatedVariables()` once all
-   parser paths use the full `TemplateAperture` constructor.
-
-3. **Item 15 (remainder)** — Add an explanatory comment to the `ThreadLocal` workaround
-   in `GerberParser` describing why it exists and what constraint parboiled's stack
-   model imposes.
-
-4. **Item 8** — `GerberOutputTarget` shape decoupling.  Defer until a second output
+1. **Item 8** — `GerberOutputTarget` shape decoupling.  Defer until a second output
    target (e.g. SVG) is actually planned; the current shape-specific methods are not
    harmful with a single implementation.

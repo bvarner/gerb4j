@@ -2,44 +2,38 @@ package com.varnernet.gerb4j;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.varnernet.gerb4j.macro.MacroPrimitive;
+import com.varnernet.gerb4j.macro.MacroPrimitiveFactory;
 import com.varnernet.gerb4j.render.GerberOutputTarget;
 
 /**
- * A macro-based aperture (Gerber %ADD…macroName…%).
+ * A macro-based aperture (Gerber {@code %ADD…macroName…%}).
  *
- * <p>The aperture's geometry is defined by a {@link MacroDefinition} and a set
- * of parameter values.  {@link #getBounds()} computes the bounding box by
- * expanding the macro's primitives — no external calculator needed.</p>
- *
- * <p>{@link #render(Point2D, GerberOutputTarget, Polarity)} delegates to
- * {@link MacroApertureRenderer} using the already-stored {@link MacroDefinition},
- * removing the need for the renderer to reach back through a {@code GerberContext}
- * to look up the macro.</p>
- *
- * <h3>Initialization</h3>
- * <p>Prefer the full constructor
- * {@link #TemplateAperture(String, String, List, MacroDefinition, Map)} when both
- * the macro and evaluated variables are available (they always are at AD time).
- * The no-macro constructors and the {@code setMacro} / {@code setEvaluatedVariables}
- * mutators are kept for backward compatibility with the parser.</p>
+ * <p>At construction time the macro's primitives are fully evaluated and parsed
+ * into typed {@link MacroPrimitive} objects.  Subsequent calls to
+ * {@link #getBounds()} and {@link #render(Point2D, GerberOutputTarget, Polarity)}
+ * delegate directly to those objects — no raw string processing occurs at render
+ * time and no external helper class is needed.</p>
  */
 public class TemplateAperture extends Aperture {
+
     private final String templateName;
     private final List<String> parameters;
-    private Map<Integer, Double> evaluatedVariables;
-    private MacroDefinition macro;
+    private final MacroDefinition macro;
+    private final Map<Integer, Double> evaluatedVariables;
 
-    /** Cached bounds, computed lazily when the macro is set. */
-    private Rectangle2D cachedBounds;
+    /** Pre-parsed, fully-resolved primitives ready for bounds and rendering. */
+    private final List<MacroPrimitive> resolvedPrimitives;
 
     // ── Constructors ──────────────────────────────────────────────────────────
 
     /**
-     * Full constructor — both macro and variables known at construction time.
-     * This is the preferred constructor; it produces a fully-initialised object.
+     * Full constructor — both macro and evaluated variables known at construction.
+     * This is the preferred constructor; it produces a fully initialised object.
      */
     public TemplateAperture(final String id, final String templateName,
                              final List<String> parameters,
@@ -50,94 +44,47 @@ public class TemplateAperture extends Aperture {
         this.parameters         = parameters;
         this.macro              = macro;
         this.evaluatedVariables = evaluatedVariables != null
-                                  ? new HashMap<>(evaluatedVariables)
-                                  : new HashMap<>();
-    }
-
-    /**
-     * Legacy constructor used when the macro is not yet available.
-     * Call {@link #setMacro} and {@link #setEvaluatedVariables} before use.
-     */
-    public TemplateAperture(final String id, final String templateName,
-                             final List<String> parameters) {
-        super(id);
-        this.templateName       = templateName;
-        this.parameters         = parameters;
-        this.evaluatedVariables = new HashMap<>();
-    }
-
-    // ── Mutators (legacy — prefer the full constructor) ────────────────────────
-
-    /**
-     * Sets the evaluated macro variables ($1, $2, … with their computed values).
-     * Must be called before {@link #setMacro(MacroDefinition)} for bounds to be accurate.
-     */
-    public void setEvaluatedVariables(final Map<Integer, Double> evaluatedVariables) {
-        this.evaluatedVariables = new HashMap<>(evaluatedVariables);
-        this.cachedBounds = null;
-    }
-
-    /**
-     * Binds the macro definition and immediately invalidates the bounds cache.
-     */
-    public void setMacro(final MacroDefinition macro) {
-        this.macro        = macro;
-        this.cachedBounds = null;
+                                  ? Collections.unmodifiableMap(new HashMap<>(evaluatedVariables))
+                                  : Collections.emptyMap();
+        this.resolvedPrimitives = MacroPrimitiveFactory.parse(macro, this.evaluatedVariables, parameters);
     }
 
     // ── Accessors ─────────────────────────────────────────────────────────────
 
-    public String getTemplateName() { return templateName; }
-
-    public List<String> getParameters() { return parameters; }
-
-    public MacroDefinition getMacro() { return macro; }
-
+    public String getTemplateName()                { return templateName; }
+    public List<String> getParameters()            { return parameters; }
+    public MacroDefinition getMacro()              { return macro; }
     public Map<Integer, Double> getEvaluatedVariables() {
-        return new HashMap<>(evaluatedVariables);
+        return evaluatedVariables;
     }
+    /** Pre-parsed, resolved primitives (immutable list). */
+    public List<MacroPrimitive> getResolvedPrimitives() { return resolvedPrimitives; }
 
     // ── Geometry ──────────────────────────────────────────────────────────────
 
-    /**
-     * Returns the bounding box of this macro aperture in flash-relative coordinates.
-     */
     @Override
     public Rectangle2D getBounds() {
-        if (macro == null) return null;
-        if (cachedBounds != null) return cachedBounds;
-
-        MacroPrimitiveParser parser = new MacroPrimitiveParser();
-        Rectangle2D raw = null;
-        for (String primitive : macro.getPrimitives()) {
-            Rectangle2D primBounds = parser.getBounds(primitive, evaluatedVariables, parameters);
-            if (primBounds != null) {
-                raw = (raw == null) ? primBounds : raw.createUnion(primBounds);
+        Rectangle2D result = null;
+        for (MacroPrimitive p : resolvedPrimitives) {
+            Rectangle2D b = p.getBounds();
+            if (b != null) {
+                result = (result == null) ? b : result.createUnion(b);
             }
         }
-
-        cachedBounds = raw;
-        return cachedBounds;
+        return result;
     }
 
     // ── Rendering ─────────────────────────────────────────────────────────────
 
-    /**
-     * Render this macro aperture at {@code flashPoint}.
-     *
-     * <p>Uses the already-stored {@link MacroDefinition} — no context look-up
-     * required, eliminating the dependency on {@code GerberContext} that
-     * previously lived in {@link MacroApertureRenderer}.</p>
-     */
     @Override
     public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
-        if (macro == null) {
+        if (resolvedPrimitives.isEmpty()) {
             // Fallback: draw a tiny circle so the flash is at least visible
             target.drawCircle(flashPoint, 0.1, 0.0, polarity);
             return;
         }
-        MacroApertureRenderer renderer = new MacroApertureRenderer();
-        renderer.renderMacroAperture(macro, evaluatedVariables, parameters,
-                                     flashPoint, target, polarity);
+        for (MacroPrimitive p : resolvedPrimitives) {
+            p.render(flashPoint, target, polarity);
+        }
     }
 }

@@ -24,4 +24,20 @@ public class PolygonAperture extends Aperture {
         }
         this.setOrigin(new Point2D.Double(this.outerDiameter / 2, this.outerDiameter / 2));
     }
+
+    public Double getDiameter() {
+        return outerDiameter;
+    }
+
+    public int getNumVertices() {
+        return vertices.intValue();
+    }
+
+    public Double getRotation() {
+        return rotation;
+    }
+
+    public Double getHoleDiameter() {
+        return holeDiameter;
+    }
 }

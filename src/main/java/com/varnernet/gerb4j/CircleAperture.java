@@ -17,5 +17,11 @@ public class CircleAperture extends Aperture {
         this.setOrigin(new Point2D.Double(this.diameter / 2, this.diameter / 2));
     }
 
+    public Double getDiameter() {
+        return diameter;
+    }
 
+    public Double getHoleDiameter() {
+        return holeDiameter;
+    }
 }

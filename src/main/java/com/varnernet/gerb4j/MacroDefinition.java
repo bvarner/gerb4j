@@ -2,8 +2,10 @@ package com.varnernet.gerb4j;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Represents a Gerber aperture macro definition (AM command).
@@ -91,26 +93,29 @@ public class MacroDefinition {
     }
     
     /**
-     * Evaluates all variables with the given parameters
-     * @param parameters The parameters provided in AD command
-     * @return Map of variable number to evaluated value
+     * Evaluates all variables with the given parameters, processing them in
+     * ascending variable-number order so that a variable ($7) may safely
+     * reference an already-computed variable ($6).
+     *
+     * @param parameters The parameters provided in the AD command
+     * @return Map of variable number → evaluated value (includes all computed vars)
      */
     public Map<Integer, Double> evaluateVariables(List<String> parameters) {
         Map<Integer, Double> evaluatedVariables = new HashMap<>();
-        
-        for (Map.Entry<Integer, String> entry : variableExpressions.entrySet()) {
-            int varNumber = entry.getKey();
-            String expression = entry.getValue();
+
+        // Sort by variable number to ensure dependencies are resolved in order
+        new TreeMap<>(variableExpressions).forEach((varNumber, expression) -> {
             try {
-                double value = expressionEvaluator.evaluate(expression, parameters);
+                double value = expressionEvaluator.evaluateWithVariables(
+                        expression, parameters, evaluatedVariables);
                 evaluatedVariables.put(varNumber, value);
             } catch (Exception e) {
                 throw new IllegalArgumentException(
-                    String.format("Failed to evaluate $%d in macro %s: %s", 
+                    String.format("Failed to evaluate $%d in macro %s: %s",
                         varNumber, name, e.getMessage()), e);
             }
-        }
-        
+        });
+
         return evaluatedVariables;
     }
 }

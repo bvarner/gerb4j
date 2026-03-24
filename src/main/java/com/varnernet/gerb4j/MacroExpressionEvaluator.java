@@ -22,16 +22,34 @@ public class MacroExpressionEvaluator {
     
     /**
      * Evaluates a macro expression with variable substitution.
+     * Only AD-command parameters ($1…$N) are available.
+     *
      * @param expression The expression string (e.g., "$1/2-$3")
      * @param parameters List of parameter values (1-indexed: $1 = parameters.get(0))
      * @return The evaluated double result
      */
     public double evaluate(String expression, List<String> parameters) {
+        return evaluateWithVariables(expression, parameters, null);
+    }
+
+    /**
+     * Evaluates a macro expression with both AD-command parameters AND previously-computed
+     * macro variables available for substitution.
+     *
+     * This is required for macros where a variable expression references another variable
+     * (e.g., $7=$6x$3/$4 where $6 was computed earlier in the same macro).
+     *
+     * @param expression    The expression string (e.g., "$6x$3/$4")
+     * @param parameters    AD-command parameter values (1-indexed)
+     * @param computedVars  Already-evaluated macro variables (may be null)
+     * @return The evaluated double result
+     */
+    public double evaluateWithVariables(String expression, List<String> parameters,
+                                        java.util.Map<Integer, Double> computedVars) {
         if (expression == null || expression.isEmpty()) {
             throw new IllegalArgumentException("Expression cannot be null or empty");
         }
-        
-        String expanded = substituteVariables(expression, parameters);
+        String expanded = substituteVariables(expression, parameters, computedVars);
         try {
             ExpressionParser parser = new ExpressionParser(expanded);
             return parser.parseExpression();
@@ -39,25 +57,38 @@ public class MacroExpressionEvaluator {
             throw new IllegalArgumentException("Failed to evaluate expression: " + expression, e);
         }
     }
-    
+
     /**
      * Substitutes macro variables ($1, $2, etc.) with their numeric values.
+     * Computed variables take priority over parameters for the same index.
      */
-    protected String substituteVariables(String expression, List<String> parameters) {
+    protected String substituteVariables(String expression, List<String> parameters,
+                                         java.util.Map<Integer, Double> computedVars) {
         StringBuffer sb = new StringBuffer();
         Matcher matcher = VARIABLE_PATTERN.matcher(expression);
-        
+
         while (matcher.find()) {
             int varNumber = Integer.parseInt(matcher.group(1));
-            if (varNumber < 1 || varNumber > parameters.size()) {
+            String value;
+            if (varNumber >= 1 && varNumber <= parameters.size()) {
+                // Parameters ($1…$N) always take priority — they are read-only per spec.
+                value = parameters.get(varNumber - 1);
+            } else if (computedVars != null && computedVars.containsKey(varNumber)) {
+                // Computed variable (number beyond the parameter range).
+                value = String.valueOf(computedVars.get(varNumber));
+            } else {
                 throw new IllegalArgumentException(
                     String.format("Variable $%d not defined", varNumber));
             }
-            String value = parameters.get(varNumber - 1);
             matcher.appendReplacement(sb, Matcher.quoteReplacement(value));
         }
         matcher.appendTail(sb);
         return sb.toString();
+    }
+
+    /** Backward-compat overload: parameters only, no computed vars. */
+    protected String substituteVariables(String expression, List<String> parameters) {
+        return substituteVariables(expression, parameters, null);
     }
     
     /**

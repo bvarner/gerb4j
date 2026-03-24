@@ -174,13 +174,14 @@ public class MacroPrimitiveParser {
     
     /**
      * Parses primitive type 7: Thermal
-     * Format: 7,exposure,centerX,centerY,outerDia,innerDia,thickness[,rotation]
+     * Format: 7,centerX,centerY,outerDiameter,innerDiameter,gapThickness,rotationAngle
      */
     protected Rectangle2D parseThermal(String[] parts, Map<Integer, Double> evaluatedVars, java.util.List<String> parameters) {
         if (parts.length < 5) return null;
-        double centerX = parseValue(parts[2], evaluatedVars, parameters);
-        double centerY = parseValue(parts[3], evaluatedVars, parameters);
-        double outerDia = parseValue(parts[4], evaluatedVars, parameters);
+        // Correct order: parts[1]=centerX, parts[2]=centerY, parts[3]=outerDia
+        double centerX = parseValue(parts[1], evaluatedVars, parameters);
+        double centerY = parseValue(parts[2], evaluatedVars, parameters);
+        double outerDia = parseValue(parts[3], evaluatedVars, parameters);
         double radius = outerDia / 2.0;
         return new Rectangle2D.Double(centerX - radius, centerY - radius, outerDia, outerDia);
     }

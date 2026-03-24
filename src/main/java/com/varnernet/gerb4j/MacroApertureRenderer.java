@@ -1,0 +1,262 @@
+package com.varnernet.gerb4j;
+
+import java.awt.geom.Point2D;
+import java.util.List;
+import java.util.Map;
+import com.varnernet.gerb4j.render.GerberOutputTarget;
+
+/**
+ * Renders Gerber macro apertures by expanding their primitives.
+ *
+ * When a macro aperture is flashed via D03, this class:
+ * 1. Gets the macro definition from the template aperture
+ * 2. Evaluates macro variables with aperture parameters
+ * 3. Iterates through macro primitives
+ * 4. Renders each primitive at the flash location
+ */
+public class MacroApertureRenderer {
+
+    private final GerberContext context;
+    private final MacroPrimitiveParser primitiveParser;
+
+    public MacroApertureRenderer(GerberContext context) {
+        this(context, new MacroPrimitiveParser());
+    }
+
+    public MacroApertureRenderer(GerberContext context, MacroPrimitiveParser parser) {
+        this.context = context;
+        this.primitiveParser = parser;
+    }
+
+    /**
+     * Renders a macro aperture at the specified location.
+     */
+    public void renderMacroAperture(
+            TemplateAperture template,
+            Point2D flashPoint,
+            GerberOutputTarget target,
+            Polarity polarity) {
+
+        MacroDefinition macro = context.getMacro(template.getTemplateName());
+        if (macro == null) {
+            target.drawCircle(flashPoint, 0.1, polarity);
+            return;
+        }
+
+        Map<Integer, Double> evaluatedVars = template.getEvaluatedVariables();
+        if (evaluatedVars == null || evaluatedVars.isEmpty()) {
+            try {
+                evaluatedVars = macro.evaluateVariables(template.getParameters());
+            } catch (Exception e) {
+                target.drawCircle(flashPoint, 0.1, polarity);
+                return;
+            }
+        }
+
+        Point2D origin = template.getOrigin();
+        if (origin == null) origin = new Point2D.Double(0, 0);
+
+        for (String primitiveDef : macro.getPrimitives()) {
+            renderPrimitive(primitiveDef, flashPoint, origin, evaluatedVars,
+                    template.getParameters(), target, polarity);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Primitive rendering
+    // -----------------------------------------------------------------------
+
+    private void renderPrimitive(
+            String primitiveDefinition,
+            Point2D flashPoint,
+            Point2D origin,
+            Map<Integer, Double> evaluatedVars,
+            List<String> parameters,
+            GerberOutputTarget target,
+            Polarity polarity) {
+
+        try {
+            if (primitiveDefinition.endsWith("*")) {
+                primitiveDefinition = primitiveDefinition.substring(0, primitiveDefinition.length() - 1);
+            }
+            String[] parts = primitiveDefinition.split(",");
+            if (parts.length < 2) return;
+
+            String type = parts[0].trim();
+            if (type.equals("0")) return; // comment primitive
+
+            switch (type) {
+                case "1":  renderCirclePrimitive(parts, flashPoint, evaluatedVars, parameters, target, polarity); break;
+                case "20": renderVectorLinePrimitive(parts, flashPoint, evaluatedVars, parameters, target, polarity); break;
+                case "21": renderCenterLinePrimitive(parts, flashPoint, evaluatedVars, parameters, target, polarity); break;
+                case "4":  renderOutlinePrimitive(parts, flashPoint, evaluatedVars, parameters, target, polarity); break;
+                case "5":  renderPolygonPrimitive(parts, flashPoint, evaluatedVars, parameters, target, polarity); break;
+                case "7":  renderThermalPrimitive(parts, flashPoint, evaluatedVars, parameters, target, polarity); break;
+            }
+        } catch (Exception e) {
+            // Silently skip malformed primitives
+        }
+    }
+
+    /**
+     * Determine the effective polarity based on the primitive's exposure field.
+     * exposure=1 → use the aperture's polarity as-is (dark=add, clear=subtract).
+     * exposure=0 → invert the polarity (CLEAR cuts into DARK, DARK adds over CLEAR).
+     */
+    private Polarity effectivePolarity(double exposure, Polarity base) {
+        if (exposure == 0.0) {
+            return (base == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
+        }
+        return base;
+    }
+
+    /** Type 1: Circle — 1,exposure,diameter,centerX,centerY[,rotation] */
+    private void renderCirclePrimitive(String[] parts, Point2D flashPoint,
+            Map<Integer, Double> ev, List<String> params,
+            GerberOutputTarget target, Polarity polarity) {
+        if (parts.length < 5) return;
+        double exposure = parseValue(parts[1], ev, params);
+        double diameter = parseValue(parts[2], ev, params);
+        double centerX  = parseValue(parts[3], ev, params);
+        double centerY  = parseValue(parts[4], ev, params);
+        Point2D center = new Point2D.Double(flashPoint.getX() + centerX, flashPoint.getY() + centerY);
+        target.drawCircle(center, diameter, effectivePolarity(exposure, polarity));
+    }
+
+    /** Type 20: Vector line — 20,exposure,width,startX,startY,endX,endY,rotation */
+    private void renderVectorLinePrimitive(String[] parts, Point2D flashPoint,
+            Map<Integer, Double> ev, List<String> params,
+            GerberOutputTarget target, Polarity polarity) {
+        if (parts.length < 8) return;
+        double exposure = parseValue(parts[1], ev, params);
+        double width = parseValue(parts[2], ev, params);
+        double x1    = parseValue(parts[3], ev, params);
+        double y1    = parseValue(parts[4], ev, params);
+        double x2    = parseValue(parts[5], ev, params);
+        double y2    = parseValue(parts[6], ev, params);
+        // parts[7] = rotation — ignored for now
+
+        java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
+        path.moveTo(flashPoint.getX() + x1, flashPoint.getY() + y1);
+        path.lineTo(flashPoint.getX() + x2, flashPoint.getY() + y2);
+        CircleAperture lineAperture = new CircleAperture("", String.valueOf(width), null);
+        target.drawPath(path, lineAperture, effectivePolarity(exposure, polarity));
+    }
+
+    /** Type 21: Center line — 21,exposure,width,height,centerX,centerY,rotation */
+    private void renderCenterLinePrimitive(String[] parts, Point2D flashPoint,
+            Map<Integer, Double> ev, List<String> params,
+            GerberOutputTarget target, Polarity polarity) {
+        if (parts.length < 7) return;
+        double exposure = parseValue(parts[1], ev, params);
+        double width   = parseValue(parts[2], ev, params);
+        double height  = parseValue(parts[3], ev, params);
+        double centerX = parseValue(parts[4], ev, params);
+        double centerY = parseValue(parts[5], ev, params);
+        // parts[6] = rotation — ignored for now
+        Point2D center = new Point2D.Double(flashPoint.getX() + centerX, flashPoint.getY() + centerY);
+        target.drawRectangle(center, width, height, effectivePolarity(exposure, polarity));
+    }
+
+    /**
+     * Type 4: Outline — 4,exposure,n,x1,y1,...,xn+1,yn+1,rotation
+     * n+1 coordinate pairs listed (the last is the closure back to first vertex).
+     */
+    private void renderOutlinePrimitive(String[] parts, Point2D flashPoint,
+            Map<Integer, Double> ev, List<String> params,
+            GerberOutputTarget target, Polarity polarity) {
+        if (parts.length < 6) return;
+        double exposure    = parseValue(parts[1], ev, params);
+        int    numVertices = (int) parseValue(parts[2], ev, params); // ← was parts[1] (bug)
+
+        java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
+        boolean first = true;
+        // Read all n+1 coordinate pairs (the closure vertex is included for accuracy)
+        for (int i = 0; i <= numVertices; i++) {
+            int xIdx = 3 + i * 2;
+            int yIdx = 4 + i * 2;
+            if (xIdx >= parts.length || yIdx >= parts.length) break;
+            double x = parseValue(parts[xIdx], ev, params);
+            double y = parseValue(parts[yIdx], ev, params);
+            if (first) { path.moveTo(flashPoint.getX() + x, flashPoint.getY() + y); first = false; }
+            else        { path.lineTo(flashPoint.getX() + x, flashPoint.getY() + y); }
+        }
+        path.closePath();
+
+        // Outline is filled (region); draw as a filled region via drawRegion
+        target.drawRegion(path, effectivePolarity(exposure, polarity));
+    }
+
+    /** Type 5: Polygon — 5,exposure,numVertices,centerX,centerY,diameter,rotation */
+    private void renderPolygonPrimitive(String[] parts, Point2D flashPoint,
+            Map<Integer, Double> ev, List<String> params,
+            GerberOutputTarget target, Polarity polarity) {
+        if (parts.length < 7) return;
+        double exposure    = parseValue(parts[1], ev, params);
+        int    numVertices = (int) parseValue(parts[2], ev, params);
+        double centerX     = parseValue(parts[3], ev, params);
+        double centerY     = parseValue(parts[4], ev, params);
+        double diameter    = parseValue(parts[5], ev, params);
+        double rotation    = (parts.length > 6) ? parseValue(parts[6], ev, params) : 0.0;
+        Point2D center = new Point2D.Double(flashPoint.getX() + centerX, flashPoint.getY() + centerY);
+        target.drawPolygon(center, numVertices, diameter, rotation, effectivePolarity(exposure, polarity));
+    }
+
+    /**
+     * Type 7: Thermal — 7,centerX,centerY,outerDiameter,innerDiameter,gapThickness,rotation
+     *
+     * Rendered as outer circle (DARK) minus inner circle (CLEAR) plus 4 gap cutouts.
+     * For simplicity the gap cutouts are omitted; the donut shape is approximated via
+     * the two circles with correct polarity handling.
+     */
+    private void renderThermalPrimitive(String[] parts, Point2D flashPoint,
+            Map<Integer, Double> ev, List<String> params,
+            GerberOutputTarget target, Polarity polarity) {
+        if (parts.length < 6) return;
+        // Correct parameter order per spec: 7, centerX, centerY, outerDia, innerDia, gap, rotation
+        double centerX      = parseValue(parts[1], ev, params);
+        double centerY      = parseValue(parts[2], ev, params);
+        double outerDia     = parseValue(parts[3], ev, params);
+        double innerDia     = parseValue(parts[4], ev, params);
+        // parts[5] = gapThickness (used for gap cutout rendering — future work)
+        // parts[6] = rotation (future work)
+
+        Point2D center = new Point2D.Double(flashPoint.getX() + centerX, flashPoint.getY() + centerY);
+
+        // Draw outer ring (DARK circle)
+        target.drawCircle(center, outerDia, polarity);
+        // Cut out inner hole (CLEAR circle)
+        Polarity clear = (polarity == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
+        target.drawCircle(center, innerDia, clear);
+    }
+
+    // -----------------------------------------------------------------------
+    // Value parsing
+    // -----------------------------------------------------------------------
+
+    /**
+     * Parses a primitive field value which may be:
+     *  - A simple number ("0.5")
+     *  - A simple variable reference ("$3")
+     *  - A complex expression ("$9x$3", "0-$7", "$1/2")
+     *
+     * Complex expressions are evaluated via MacroExpressionEvaluator.
+     */
+    private double parseValue(String value, Map<Integer, Double> evaluatedVars,
+                              List<String> parameters) {
+        value = value.trim();
+        // Fast path: simple decimal literal
+        try {
+            return Double.parseDouble(value);
+        } catch (NumberFormatException ignored) {}
+
+        // Full expression evaluation with variable substitution
+        try {
+            return MacroExpressionEvaluator.DEFAULT.evaluateWithVariables(
+                    value, parameters, evaluatedVars);
+        } catch (Exception e) {
+            throw new NumberFormatException("Cannot evaluate macro expression: " + value);
+        }
+    }
+}
+

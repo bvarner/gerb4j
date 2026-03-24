@@ -7,11 +7,12 @@ import org.parboiled.Rule;
 import org.parboiled.annotations.BuildParseTree;
 import org.parboiled.support.Var;
 
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.List;
+import com.varnernet.gerb4j.render.DrawingOperation;
 
 /**
  * Basic Rules of the design of the GerberParser:
@@ -23,7 +24,15 @@ import java.util.List;
 public class GerberParser extends BaseParser<Object> {
     Rule Start() {
         return Sequence(
-                push(new GerberContext()),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = new GerberContext();
+                        currentParsingContext.set(ctx);
+                        push(ctx);
+                        return true;
+                    }
+                },
                 ZeroOrMore(FirstOf(
                         G04(),
                         MO(),
@@ -51,7 +60,16 @@ public class GerberParser extends BaseParser<Object> {
                         TD()
                 )),
                 M02(),
-                EOI);
+                EOI,
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        // Clean up thread-local
+                        currentParsingContext.remove();
+                        return true;
+                    }
+                }
+        );
     }
 
 
@@ -88,11 +106,22 @@ public class GerberParser extends BaseParser<Object> {
      * Parses a coordinate value string (digits representing a coordinate in Gerber format).
      * Used by D01, D02, D03 commands to extract X/Y/I/J coordinate values.
      * Coordinates can be negative (e.g., -1240000 for -12.40000 in format 36).
-     * @param result Variable to hold the parsed coordinate string
+     *
+     * NOTE: The sign character must be captured explicitly into a Var because
+     * parboiled's inline match() only returns the match of the LAST non-action
+     * rule in the Sequence (i.e., the digits from OneOrMore), not the full
+     * Sequence match including the Optional sign.
+     *
+     * @param result Variable to hold the parsed coordinate string (including sign)
      * @return Rule matching coordinate digits and optional sign, setting the result
      */
     Rule CoordinateString(final Var<String> result) {
-        return Sequence(Optional(AnyOf("+-")), OneOrMore(Digit()), result.set(match()));
+        Var<String> sign = new Var<>("");
+        return Sequence(
+                Optional(Sequence(AnyOf("+-"), sign.set(match()))),
+                OneOrMore(Digit()),
+                result.set(sign.get() + match())
+        );
     }
 
     /**
@@ -141,12 +170,62 @@ public class GerberParser extends BaseParser<Object> {
                     @Override
                     public boolean run(Context context) {
                         GerberContext ctx = gerber.get();
-                        // Update destination point if specified
+                        
+                        // Capture FROM point BEFORE updating currentPoint to the destination.
+                        // This is the arc start for G02/G03 and the pen position for linear draws.
+                        Point2D fromPoint = ctx.currentPoint != null
+                                ? new Point2D.Double(ctx.currentPoint.getX(), ctx.currentPoint.getY())
+                                : new Point2D.Double(0, 0);
+                        
+                        double x = fromPoint.getX();
+                        double y = fromPoint.getY();
+                        
+                        // Resolve destination coordinates
                         if (xDest.get() != null || yDest.get() != null) {
-                            double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0);
-                            double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0);
+                            x = xDest.get() != null ? ctx.format.getX(xDest.get()) : x;
+                            y = yDest.get() != null ? ctx.format.getY(yDest.get()) : y;
                             ctx.setCurrentPoint(x, y);
                         }
+                        
+                        Point2D point = new Point2D.Double(x, y);
+                        
+                        // Extract arc centre offset if specified (I/J for G02/G03)
+                        Point2D interpolationPoint = null;
+                        if (xOffset.get() != null || yOffset.get() != null) {
+                            double ix = xOffset.get() != null ? ctx.format.getX(xOffset.get()) : 0.0;
+                            double iy = yOffset.get() != null ? ctx.format.getY(yOffset.get()) : 0.0;
+                            interpolationPoint = new Point2D.Double(ix, iy);
+                        }
+                        
+                        // Capture arc direction at parse time (G02=CW, G03=CCW).
+                        // Must be stored per-operation; the global mode reflects only the
+                        // last G02/G03 seen, which changes as parsing proceeds.
+                        boolean clockwise = (ctx.getInterpolationMode() == InterpolationMode.CLOCKWISE_ARC);
+                        
+                        if (ctx.isInRegion()) {
+                            if (interpolationPoint != null) {
+                                // Arc segment inside region — fromPoint is the correct arc start
+                                ctx.addArcToRegion(fromPoint, point, interpolationPoint, clockwise);
+                            } else {
+                                // Linear segment inside region
+                                ctx.addPointToRegion(point);
+                            }
+                        } else {
+                            // Outside region: record as a DRAW operation for later rendering
+                            DrawingOperation op = new DrawingOperation(
+                                DrawingOperation.Type.DRAW,
+                                ctx.currentApertureId,
+                                point,
+                                ctx.polarity,
+                                ctx.mirroring,
+                                ctx.rotation,
+                                ctx.scaling,
+                                interpolationPoint,
+                                clockwise
+                            );
+                            ctx.recordOperation(op);
+                        }
+                        
                         return true;
                     }
                 },
@@ -170,12 +249,39 @@ public class GerberParser extends BaseParser<Object> {
                     @Override
                     public boolean run(Context context) {
                         GerberContext ctx = gerber.get();
+                        double x = ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0;
+                        double y = ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0;
+                        
                         // Update current point if coordinates specified
                         if (xDest.get() != null || yDest.get() != null) {
-                            double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0);
-                            double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0);
+                            x = xDest.get() != null ? ctx.format.getX(xDest.get()) : x;
+                            y = yDest.get() != null ? ctx.format.getY(yDest.get()) : y;
                             ctx.setCurrentPoint(x, y);
                         }
+                        
+                        Point2D point = new Point2D.Double(x, y);
+                        
+                        if (ctx.isInRegion()) {
+                            // D02 inside a region starts a new contour.
+                            // Per the Ucamco spec each contour begins with D02.
+                            // startContourInRegion() closes any previously open contour
+                            // and begins a new one with moveTo.
+                            ctx.startContourInRegion(point);
+                        } else {
+                            // Outside a region: record as MOVE operation
+                            DrawingOperation op = new DrawingOperation(
+                                DrawingOperation.Type.MOVE,
+                                ctx.currentApertureId,
+                                point,
+                                ctx.polarity,
+                                ctx.mirroring,
+                                ctx.rotation,
+                                ctx.scaling,
+                                null
+                            );
+                            ctx.recordOperation(op);
+                        }
+                        
                         return true;
                     }
                 },
@@ -200,14 +306,29 @@ public class GerberParser extends BaseParser<Object> {
                     @Override
                     public boolean run(Context context) {
                         GerberContext ctx = gerber.get();
+                        // Use current point if coordinates not specified
+                        double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0);
+                        double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0);
+                        
                         // Update flash position if coordinates specified
                         if (xDest.get() != null || yDest.get() != null) {
-                            double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0);
-                            double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0);
                             ctx.setCurrentPoint(x, y);
                         }
-                        // Aperture flashing happens at current point with currently selected aperture
-                        // The current point is set above and can be used by rendering code
+                        
+                        // Record flash operation
+                        Point2D point = new Point2D.Double(x, y);
+                        DrawingOperation op = new DrawingOperation(
+                            DrawingOperation.Type.FLASH,
+                            ctx.currentApertureId,
+                            point,
+                            ctx.polarity,
+                            ctx.mirroring,
+                            ctx.rotation,
+                            ctx.scaling,
+                            null
+                        );
+                        ctx.recordOperation(op);
+                        
                         return true;
                     }
                 },
@@ -216,15 +337,51 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule G01() {
-        return String("G01*");
+        return Sequence(
+            String("G01*"),
+            new Action() {
+                @Override
+                public boolean run(Context context) {
+                    GerberContext ctx = currentParsingContext.get();
+                    if (ctx != null) {
+                        ctx.setInterpolationMode(InterpolationMode.LINEAR);
+                    }
+                    return true;
+                }
+            }
+        );
     }
 
     Rule G02() {
-        return String("G02*");
+        return Sequence(
+            String("G02*"),
+            new Action() {
+                @Override
+                public boolean run(Context context) {
+                    GerberContext ctx = currentParsingContext.get();
+                    if (ctx != null) {
+                        ctx.setInterpolationMode(InterpolationMode.CLOCKWISE_ARC);
+                    }
+                    return true;
+                }
+            }
+        );
     }
 
     Rule G03() {
-        return String("G03*");
+        return Sequence(
+            String("G03*"),
+            new Action() {
+                @Override
+                public boolean run(Context context) {
+                    GerberContext ctx = currentParsingContext.get();
+                    if (ctx != null) {
+                        ctx.setInterpolationMode(InterpolationMode.COUNTERCLOCKWISE_ARC);
+                    }
+                    return true;
+                }
+            }
+        );
     }
 
     Rule G75() {
@@ -414,7 +571,9 @@ public class GerberParser extends BaseParser<Object> {
                 new Action() {
                     @Override
                     public boolean run(Context context) {
-                        gerber.get().apertureDictionary.put(identifier.get(), template.get());
+                        // ApertureIdentifier includes the "D" prefix, so strip it
+                        String id = identifier.get().substring(1);
+                        gerber.get().addAperture(id, template.get());
                         return true;
                     }
                 },
@@ -524,20 +683,68 @@ public class GerberParser extends BaseParser<Object> {
 
 
     Rule AM() {
+        Var<GerberContext> gerber = new Var<>();
+        Var<String> macroName = new Var<>();
+        Var<MacroDefinition> macroDef = new Var<>();
+        
         return Sequence(
+                gerber.set((GerberContext) pop()),
                 String("%AM"),
-                Name(new Var<>()),
+                Name(macroName),
                 Ch('*'),
-                MacroBody(new Var<>()),
-                Ch('%')
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        // Create a new macro definition when we see %AM name*
+                        macroDef.set(new MacroDefinition(macroName.get()));
+                        return true;
+                    }
+                },
+                MacroBody(macroDef),
+                Ch('%'),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        // Store the macro definition in the context
+                        if (macroDef.get() != null) {
+                            gerber.get().addMacro(macroName.get(), macroDef.get());
+                        }
+                        return true;
+                    }
+                },
+                push(gerber.get())
         );
     }
 
-    Rule MacroBody(final Var<MacroDefinition> ignored) {
+    Rule MacroBody(final Var<MacroDefinition> macroDef) {
         return OneOrMore(FirstOf(
-                PrimitiveDefinition(),
-                VariableDefinition(),
-                CommentLine()
+                // Variable assignment: $n=<expr>*
+                Sequence(VariableDefinition(), new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        // match() returns text of VariableDefinition: e.g., "$5=$1/2-$3*"
+                        String full = match();
+                        int eq = full.indexOf('=');
+                        if (eq > 1) {
+                            try {
+                                int varNum = Integer.parseInt(full.substring(1, eq));
+                                // Strip trailing '*'
+                                String expr = full.substring(eq + 1,
+                                        full.endsWith("*") ? full.length() - 1 : full.length());
+                                macroDef.get().addVariableExpression(varNum, expr);
+                            } catch (NumberFormatException ignored) { }
+                        }
+                        return true;
+                    }
+                }),
+                // Primitive definition (including type-0 comment primitives)
+                Sequence(PrimitiveDefinition(), new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        macroDef.get().addPrimitive(match());
+                        return true;
+                    }
+                })
         ));
     }
 
@@ -632,12 +839,41 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
+    // Thread-local context to track which GerberContext we're parsing
+    // This is needed because nested rules (like Contour within RegionStatement) 
+    // need to access the context to update region state
+    private static final ThreadLocal<GerberContext> currentParsingContext = new ThreadLocal<>();
+    
     Rule RegionStatement() {
-        return Sequence(G36(), OneOrMore(Contour()), G37());
+        return Sequence(
+                G36(),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.startRegion();
+                        }
+                        return true;
+                    }
+                },
+                OneOrMore(Contour()),
+                G37(),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.endRegion();
+                        }
+                        return true;
+                    }
+                }
+        );
     }
 
     Rule Contour() {
-        return Sequence(D02(), ZeroOrMore(FirstOf(D01(), G01(), G02(), G03())));
+        return Sequence(D02(), ZeroOrMore(FirstOf(D01(), G01(), G02(), G03(), G74(), G75())));
     }
 
     Rule G36() {
@@ -648,12 +884,59 @@ public class GerberParser extends BaseParser<Object> {
         return String("G37*");
     }
 
-    Rule ABStatement() {
-        return Sequence(ABOpen(), Block(), ABClose());
+    Rule G74() {
+        // Single-quadrant arc mode — resets to the power-on default.
+        // Parsed and accepted; single-quadrant constraint is not yet enforced in arc math.
+        return Sequence(
+            String("G74*"),
+            new Action() {
+                @Override
+                public boolean run(Context context) {
+                    // TODO: enforce single-quadrant arc constraint
+                    return true;
+                }
+            }
+        );
     }
 
-    Rule ABOpen() {
-        Var<String> identifier = new Var();
+    Rule ABStatement() {
+        Var<String> blockId = new Var<>();
+        return Sequence(
+                ABOpen(blockId),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.pushGraphicsState();
+                            ctx.pushOperationScope();
+                        }
+                        return true;
+                    }
+                },
+                Block(),
+                ABClose(),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            java.util.List<Object> ops = ctx.popOperationScope();
+                            // Strip "D" prefix from the aperture identifier
+                            String id = blockId.get() != null
+                                    ? blockId.get().substring(1) : null;
+                            if (id != null) {
+                                ctx.addAperture(id, new BlockAperture(id, ops));
+                            }
+                            ctx.popGraphicsState();
+                        }
+                        return true;
+                    }
+                }
+        );
+    }
+
+    Rule ABOpen(Var<String> identifier) {
         return Sequence(String("%AB"), ApertureIdentifier(identifier), String("*%"));
     }
 
@@ -662,7 +945,47 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule SRStatement() {
-        return Sequence(SROpen(), Block(), SRClose());
+        Var<Integer> repeatX = new Var<>();
+        Var<Integer> repeatY = new Var<>();
+        Var<Double> offsetI = new Var<>();
+        Var<Double> offsetJ = new Var<>();
+
+        return Sequence(
+                SROpen(repeatX, repeatY, offsetI, offsetJ),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.pushGraphicsState();
+                            ctx.pushOperationScope();
+                        }
+                        return true;
+                    }
+                },
+                Block(),
+                SRClose(),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            java.util.List<Object> ops = ctx.popOperationScope();
+                            com.varnernet.gerb4j.render.BlockOperation block =
+                                new com.varnernet.gerb4j.render.BlockOperation(
+                                    com.varnernet.gerb4j.render.BlockOperation.BlockType.STEP_AND_REPEAT);
+                            block.setSRParameters(repeatX.get(), repeatY.get(),
+                                                  offsetI.get(), offsetJ.get());
+                            for (Object op : ops) {
+                                block.addOperation(op);
+                            }
+                            ctx.recordBlockOperation(block);
+                            ctx.popGraphicsState();
+                        }
+                        return true;
+                    }
+                }
+        );
     }
 
     /**
@@ -670,12 +993,28 @@ public class GerberParser extends BaseParser<Object> {
      *
      * @return
      */
-    Rule SROpen() {
-        // TDOO: Cleanup var usage.
-        return Sequence(String("%SR"), Ch('X'), PositiveInteger(new Var<>()),
-                Ch('Y'), PositiveInteger(new Var<>()),
-                Ch('I'), Decimal(new Var<>()),
-                Ch('J'), Decimal(new Var<>()),
+    Rule SROpen(final Var<Integer> repeatX, final Var<Integer> repeatY, 
+                final Var<Double> offsetI, final Var<Double> offsetJ) {
+        Var<String> offsetIStr = new Var<>();
+        Var<String> offsetJStr = new Var<>();
+        return Sequence(String("%SR"), Ch('X'), PositiveInteger(repeatX),
+                Ch('Y'), PositiveInteger(repeatY),
+                Ch('I'), Decimal(offsetIStr),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        offsetI.set(Double.parseDouble(offsetIStr.get()));
+                        return true;
+                    }
+                },
+                Ch('J'), Decimal(offsetJStr),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        offsetJ.set(Double.parseDouble(offsetJStr.get()));
+                        return true;
+                    }
+                },
                 String("*%"));
     }
 

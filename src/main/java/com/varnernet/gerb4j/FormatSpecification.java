@@ -40,21 +40,31 @@ public class FormatSpecification {
     }
 
     public double getX(final String val) {
-        if (val.length() > xLeading + xTrailing) {
+        // Strip optional sign before checking digit count
+        int digitLen = (val.startsWith("-") || val.startsWith("+")) ? val.length() - 1 : val.length();
+        if (digitLen > xLeading + xTrailing) {
             throw new IllegalArgumentException("Coordinate Length cannot be longer than the configured scale and precision");
         }
         return Double.parseDouble(format(val, xLeading, xTrailing));
     }
 
     public double getY(final String val) {
-        if (val.length() > yLeading + yTrailing) {
+        // Strip optional sign before checking digit count
+        int digitLen = (val.startsWith("-") || val.startsWith("+")) ? val.length() - 1 : val.length();
+        if (digitLen > yLeading + yTrailing) {
             throw new IllegalArgumentException("Coordinate Length cannot be longer than the configured scale and precision");
         }
         return Double.parseDouble(format(val, yLeading, yTrailing));
     }
 
     private String format(final String val, int leading, int trailing) {
-        String padded = String.format("%" + (leading + trailing) + "s", val).replace(' ', '0');
-        return "%s.%s".formatted(padded.substring(0, leading), padded.substring(leading));
+        // Extract and preserve the sign so it is not included in digit padding
+        boolean negative = val.startsWith("-");
+        boolean positive = val.startsWith("+");
+        String digits = (negative || positive) ? val.substring(1) : val;
+
+        String padded = String.format("%" + (leading + trailing) + "s", digits).replace(' ', '0');
+        String formatted = padded.substring(0, leading) + "." + padded.substring(leading);
+        return negative ? "-" + formatted : formatted;
     }
 }

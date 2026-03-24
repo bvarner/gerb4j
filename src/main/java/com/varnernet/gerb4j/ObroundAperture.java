@@ -19,4 +19,15 @@ public class ObroundAperture extends Aperture {
         this.setOrigin(new Point2D.Double(this.xSize / 2, this.ySize / 2));
     }
 
+    public Double getWidth() {
+        return xSize;
+    }
+
+    public Double getHeight() {
+        return ySize;
+    }
+
+    public Double getHoleDiameter() {
+        return holeDiameter;
+    }
 }

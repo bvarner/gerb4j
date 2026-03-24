@@ -131,12 +131,19 @@ public class Graphics2DTarget implements GerberOutputTarget {
     }
     
     @Override
-    public void drawCircle(Point2D center, double diameter, Polarity polarity) {
+    public void drawCircle(Point2D center, double diameter, double rotationDegrees, Polarity polarity) {
         // Save current state
         AffineTransform originalTransform = g2d.getTransform();
         g2d.setTransform(currentTransform);
 
         setColor(g2d, polarity);
+        
+        // Apply rotation if any
+        AffineTransform shapeTransform = new AffineTransform();
+        if (rotationDegrees != 0) {
+            shapeTransform.rotate(Math.toRadians(rotationDegrees), center.getX() * scale, center.getY() * scale);
+        }
+        g2d.transform(shapeTransform);
         
         double radius = diameter * scale / 2.0;
         Shape circle = new Ellipse2D.Double(
@@ -152,11 +159,18 @@ public class Graphics2DTarget implements GerberOutputTarget {
     }
     
     @Override
-    public void drawRectangle(Point2D center, double width, double height, Polarity polarity) {
+    public void drawRectangle(Point2D center, double width, double height, double rotationDegrees, Polarity polarity) {
         AffineTransform originalTransform = g2d.getTransform();
         g2d.setTransform(currentTransform);
         
         setColor(g2d, polarity);
+        
+        // Apply rotation if any
+        AffineTransform shapeTransform = new AffineTransform();
+        if (rotationDegrees != 0) {
+            shapeTransform.rotate(Math.toRadians(rotationDegrees), center.getX() * scale, center.getY() * scale);
+        }
+        g2d.transform(shapeTransform);
         
         double scaledWidth = width * scale;
         double scaledHeight = height * scale;
@@ -172,11 +186,18 @@ public class Graphics2DTarget implements GerberOutputTarget {
     }
     
     @Override
-    public void drawObround(Point2D center, double width, double height, Polarity polarity) {
+    public void drawObround(Point2D center, double width, double height, double rotationDegrees, Polarity polarity) {
         AffineTransform originalTransform = g2d.getTransform();
         g2d.setTransform(currentTransform);
         
         setColor(g2d, polarity);
+        
+        // Apply rotation if any
+        AffineTransform shapeTransform = new AffineTransform();
+        if (rotationDegrees != 0) {
+            shapeTransform.rotate(Math.toRadians(rotationDegrees), center.getX() * scale, center.getY() * scale);
+        }
+        g2d.transform(shapeTransform);
         
         double scaledWidth = width * scale;
         double scaledHeight = height * scale;

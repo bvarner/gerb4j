@@ -58,8 +58,8 @@ public class PolarityRenderingTest {
         
         // Draw a circle with DARK polarity
         Point2D center = new Point2D.Double(20, 20);
-        target.drawCircle(center, 10, Polarity.DARK);
-        
+        target.drawCircle(center, 10, 0.0, Polarity.DARK);
+
         g2d.dispose();
         
         // Verify that the circle area is rendered in black (dark color)
@@ -109,8 +109,8 @@ public class PolarityRenderingTest {
         
         // Draw a circle with CLEAR polarity - this should appear as white on the black background
         Point2D center = new Point2D.Double(20, 20);
-        target.drawCircle(center, 10, Polarity.CLEAR);
-        
+        target.drawCircle(center, 10, 0.0, Polarity.CLEAR);
+
         g2d.dispose();
         
         // Verify that the circle area is rendered in white (clear color)
@@ -278,8 +278,8 @@ public class PolarityRenderingTest {
         target.drawRegion(clearRegion, Polarity.CLEAR);
         
         // Step 3: Draw DARK apertures (circles) back on top
-        target.drawCircle(new Point2D.Double(15, 28.75), 0.6, Polarity.DARK);
-        target.drawCircle(new Point2D.Double(20, 28.75), 0.6, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(15, 28.75), 0.6, 0.0, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(20, 28.75), 0.6, 0.0, Polarity.DARK);
         
         g2d.dispose();
         
@@ -321,5 +321,3 @@ public class PolarityRenderingTest {
         return image;
     }
 }
-
-

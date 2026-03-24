@@ -945,25 +945,25 @@ public class GerberContext {
                                 GerberOutputTarget target, Polarity polarity) {
         if (aperture instanceof CircleAperture) {
             CircleAperture circle = (CircleAperture) aperture;
-            target.drawCircle(point, circle.getDiameter(), polarity);
+            target.drawCircle(point, circle.getDiameter(), 0.0, polarity);
             // Aperture hole
             if (circle.getHoleDiameter() > 0) {
                 Polarity clear = (polarity == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
-                target.drawCircle(point, circle.getHoleDiameter(), clear);
+                target.drawCircle(point, circle.getHoleDiameter(), 0.0, clear);
             }
         } else if (aperture instanceof RectangleAperture) {
             RectangleAperture rect = (RectangleAperture) aperture;
-            target.drawRectangle(point, rect.getWidth(), rect.getHeight(), polarity);
+            target.drawRectangle(point, rect.getWidth(), rect.getHeight(), 0.0, polarity);
             if (rect.getHoleDiameter() > 0) {
                 Polarity clear = (polarity == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
-                target.drawCircle(point, rect.getHoleDiameter(), clear);
+                target.drawCircle(point, rect.getHoleDiameter(), 0.0, clear);
             }
         } else if (aperture instanceof ObroundAperture) {
             ObroundAperture obround = (ObroundAperture) aperture;
-            target.drawObround(point, obround.getWidth(), obround.getHeight(), polarity);
+            target.drawObround(point, obround.getWidth(), obround.getHeight(), 0.0, polarity);
             if (obround.getHoleDiameter() > 0) {
                 Polarity clear = (polarity == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
-                target.drawCircle(point, obround.getHoleDiameter(), clear);
+                target.drawCircle(point, obround.getHoleDiameter(), 0.0, clear);
             }
         } else if (aperture instanceof PolygonAperture) {
             PolygonAperture polygon = (PolygonAperture) aperture;
@@ -971,7 +971,7 @@ public class GerberContext {
                                polygon.getRotation(), polarity);
             if (polygon.getHoleDiameter() > 0) {
                 Polarity clear = (polarity == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
-                target.drawCircle(point, polygon.getHoleDiameter(), clear);
+                target.drawCircle(point, polygon.getHoleDiameter(), 0.0, clear);
             }
         } else if (aperture instanceof TemplateAperture) {
             TemplateAperture template = (TemplateAperture) aperture;

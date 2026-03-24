@@ -39,7 +39,7 @@ public class MacroApertureRenderer {
 
         MacroDefinition macro = context.getMacro(template.getTemplateName());
         if (macro == null) {
-            target.drawCircle(flashPoint, 0.1, polarity);
+            target.drawCircle(flashPoint, 0.1, 0.0, polarity);
             return;
         }
 
@@ -48,7 +48,7 @@ public class MacroApertureRenderer {
             try {
                 evaluatedVars = macro.evaluateVariables(template.getParameters());
             } catch (Exception e) {
-                target.drawCircle(flashPoint, 0.1, polarity);
+                target.drawCircle(flashPoint, 0.1, 0.0, polarity);
                 return;
             }
         }
@@ -115,8 +115,12 @@ public class MacroApertureRenderer {
         double diameter = parseValue(parts[2], ev, params);
         double centerX  = parseValue(parts[3], ev, params);
         double centerY  = parseValue(parts[4], ev, params);
-        Point2D center = new Point2D.Double(flashPoint.getX() + centerX, flashPoint.getY() + centerY);
-        target.drawCircle(center, diameter, effectivePolarity(exposure, polarity));
+        double rotation = (parts.length >= 6) ? parseValue(parts[5], ev, params) : 0.0;
+        // Rotate center point around the macro origin (0,0) per Gerber spec,
+        // then translate to flash position.
+        double[] rotated = rotatePoint(centerX, centerY, rotation);
+        Point2D center = new Point2D.Double(flashPoint.getX() + rotated[0], flashPoint.getY() + rotated[1]);
+        target.drawCircle(center, diameter, 0.0, effectivePolarity(exposure, polarity));
     }
 
     /** Type 20: Vector line — 20,exposure,width,startX,startY,endX,endY,rotation */
@@ -227,10 +231,10 @@ public class MacroApertureRenderer {
         Point2D center = new Point2D.Double(flashPoint.getX() + centerX, flashPoint.getY() + centerY);
 
         // Draw outer ring (DARK circle)
-        target.drawCircle(center, outerDia, polarity);
+        target.drawCircle(center, outerDia, 0.0, polarity);
         // Cut out inner hole (CLEAR circle)
         Polarity clear = (polarity == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
-        target.drawCircle(center, innerDia, clear);
+        target.drawCircle(center, innerDia, 0.0, clear);
     }
 
     // -----------------------------------------------------------------------
@@ -310,4 +314,3 @@ public class MacroApertureRenderer {
         }
     }
 }
-

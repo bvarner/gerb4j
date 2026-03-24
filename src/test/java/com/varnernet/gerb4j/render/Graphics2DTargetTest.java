@@ -61,8 +61,8 @@ public class Graphics2DTargetTest {
     @Test
     public void testDrawCircle_CenterPosition() {
         // Draw black circle at center
-        target.drawCircle(new Point2D.Double(100, 100), 20, Polarity.DARK);
-        
+        target.drawCircle(new Point2D.Double(100, 100), 20, 0.0, Polarity.DARK);
+
         // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
         
@@ -73,7 +73,7 @@ public class Graphics2DTargetTest {
     
     @Test
     public void testDrawCircle_Polarity_Dark() {
-        target.drawCircle(new Point2D.Double(100, 100), 10, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(100, 100), 10, 0.0, Polarity.DARK);
         flushGraphics();
         
         int pixelColor = testImage.getRGB(100, 100);
@@ -82,7 +82,7 @@ public class Graphics2DTargetTest {
     
     @Test
     public void testDrawCircle_Polarity_Clear() {
-        target.drawCircle(new Point2D.Double(100, 100), 10, Polarity.CLEAR);
+        target.drawCircle(new Point2D.Double(100, 100), 10, 0.0, Polarity.CLEAR);
         flushGraphics();
         
         int pixelColor = testImage.getRGB(100, 100);
@@ -95,7 +95,7 @@ public class Graphics2DTargetTest {
             g2d, 1.0, Color.RED, Color.BLUE
         );
         
-        customTarget.drawCircle(new Point2D.Double(100, 100), 10, Polarity.DARK);
+        customTarget.drawCircle(new Point2D.Double(100, 100), 10, 0.0, Polarity.DARK);
         flushGraphics();
         
         int darkPixel = testImage.getRGB(100, 100);
@@ -107,7 +107,7 @@ public class Graphics2DTargetTest {
         // Circle: center (100,100), diameter 15, radius 7.5
         // Bounds: (92.5, 92.5) to (107.5, 107.5)
         // Integer pixel coverage: approximately pixels 93-107
-        target.drawCircle(new Point2D.Double(100, 100), 15, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(100, 100), 15, 0.0, Polarity.DARK);
         
         // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
@@ -129,7 +129,7 @@ public class Graphics2DTargetTest {
     
     @Test
     public void testDrawCircle_OutsideCircleIsWhite() {
-        target.drawCircle(new Point2D.Double(100, 100), 10, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(100, 100), 10, 0.0, Polarity.DARK);
         flushGraphics();
         
         // Pixel far outside circle should be white
@@ -140,7 +140,7 @@ public class Graphics2DTargetTest {
     @Test
     public void testDrawCircle_ZeroDiameter() {
         // Should not crash with zero diameter
-        target.drawCircle(new Point2D.Double(100, 100), 0, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(100, 100), 0, 0.0, Polarity.DARK);
         // If no exception, test passes
     }
     
@@ -148,7 +148,7 @@ public class Graphics2DTargetTest {
     
     @Test
     public void testDrawRectangle_CenterPosition() {
-        target.drawRectangle(new Point2D.Double(100, 100), 40, 30, Polarity.DARK);
+        target.drawRectangle(new Point2D.Double(100, 100), 40, 30, 0.0, Polarity.DARK);
         flushGraphics();
         
         // Center should be black
@@ -161,7 +161,7 @@ public class Graphics2DTargetTest {
         // Draw 40x30 rectangle at (100, 100)
         // Expected bounds: 80-120 (X), 85-115 (Y)
         // (centered: 100±20 for width, 100±15 for height)
-        target.drawRectangle(new Point2D.Double(100, 100), 40, 30, Polarity.DARK);
+        target.drawRectangle(new Point2D.Double(100, 100), 40, 30, 0.0, Polarity.DARK);
         flushGraphics();
         
         // Check center of rectangle - should be black
@@ -180,7 +180,7 @@ public class Graphics2DTargetTest {
     
     @Test
     public void testDrawRectangle_OutsideBounds() {
-        target.drawRectangle(new Point2D.Double(100, 100), 40, 30, Polarity.DARK);
+        target.drawRectangle(new Point2D.Double(100, 100), 40, 30, 0.0, Polarity.DARK);
         flushGraphics();
         
         // Pixels outside bounds should be white
@@ -194,7 +194,7 @@ public class Graphics2DTargetTest {
     public void testDrawRectangle_Square() {
         // Test square (width == height)
         // Rectangle at (100, 100) with size 30x30 -> bounds (85, 85) to (115, 115)
-        target.drawRectangle(new Point2D.Double(100, 100), 30, 30, Polarity.DARK);
+        target.drawRectangle(new Point2D.Double(100, 100), 30, 30, 0.0, Polarity.DARK);
         
         // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
@@ -211,7 +211,7 @@ public class Graphics2DTargetTest {
     
     @Test
     public void testDrawObround_CenterPosition() {
-        target.drawObround(new Point2D.Double(100, 100), 40, 20, Polarity.DARK);
+        target.drawObround(new Point2D.Double(100, 100), 40, 20, 0.0, Polarity.DARK);
         flushGraphics();
         
         int centerColor = testImage.getRGB(100, 100);
@@ -221,7 +221,7 @@ public class Graphics2DTargetTest {
     @Test
     public void testDrawObround_IsRounded() {
         // Obround should have rounded corners, not sharp
-        target.drawObround(new Point2D.Double(100, 100), 40, 20, Polarity.DARK);
+        target.drawObround(new Point2D.Double(100, 100), 40, 20, 0.0, Polarity.DARK);
         
         // Center should be black
         assertTrue("Center should be black", isBlack(100, 100));
@@ -255,7 +255,7 @@ public class Graphics2DTargetTest {
         // So shapes at arbitrary coordinates may end up outside the visible area
         // This test verifies the operation doesn't crash
         target.setTransformation(45.0, null, Mirror.NONE);
-        target.drawRectangle(new Point2D.Double(100, 100), 40, 20, Polarity.DARK);
+        target.drawRectangle(new Point2D.Double(100, 100), 40, 20, 0.0, Polarity.DARK);
         
         // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
@@ -270,7 +270,7 @@ public class Graphics2DTargetTest {
         // With 2x scaling at (100, 100), the shape appears at (200, 200) - outside visible area
         // This test verifies the operation doesn't crash
         target.setTransformation(null, 2.0, Mirror.NONE);
-        target.drawCircle(new Point2D.Double(100, 100), 10, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(100, 100), 10, 0.0, Polarity.DARK);
         
         // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
@@ -285,7 +285,7 @@ public class Graphics2DTargetTest {
         // Shapes at arbitrary coordinates may end up outside the visible area
         // This test verifies the operation doesn't crash
         target.setTransformation(null, 1.0, Mirror.X);
-        target.drawCircle(new Point2D.Double(50, 100), 10, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(50, 100), 10, 0.0, Polarity.DARK);
         
         // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
@@ -298,7 +298,7 @@ public class Graphics2DTargetTest {
     public void testClearTransformation() {
         target.setTransformation(45.0, 1.5, Mirror.XY);
         target.clearTransformation();
-        target.drawCircle(new Point2D.Double(100, 100), 10, Polarity.DARK);
+        target.drawCircle(new Point2D.Double(100, 100), 10, 0.0, Polarity.DARK);
         
         // After clear, should render without transformations
         assertTrue("Should render unrotated circle", testImage.getRGB(100, 100) == Color.BLACK.getRGB());
@@ -333,4 +333,3 @@ public class Graphics2DTargetTest {
         assertEquals("Direct Graphics2D: center should be black", Color.BLACK.getRGB(), centerColor);
     }
 }
-

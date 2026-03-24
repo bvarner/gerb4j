@@ -44,7 +44,7 @@ public class GerberVisualRenderTest {
     // Default DPI for rendering (pixels per inch)
     // Higher DPI = larger/more detailed PNG files
     // 100 DPI is typical for screen viewing, 300+ for printing
-    private static final double RENDER_DPI = 150.0;
+    private static final double RENDER_DPI = 4800.0;
     
     // Fixed pixel margin around the outside of the gerber extents
     private static final int MARGIN_PX = 10;

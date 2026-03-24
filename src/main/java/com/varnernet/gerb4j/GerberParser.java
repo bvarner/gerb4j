@@ -952,7 +952,8 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(Context context) {
                         GerberContext ctx = currentParsingContext.get();
                         if (ctx != null) {
-                            ctx.pushGraphicsState();
+                            // SR blocks do NOT save/restore graphics state per the Gerber spec.
+                            // Only push an operation scope to collect the block's operations.
                             ctx.pushOperationScope();
                         }
                         return true;
@@ -966,7 +967,6 @@ public class GerberParser extends BaseParser<Object> {
                         GerberContext ctx = currentParsingContext.get();
                         if (ctx != null) {
                             java.util.List<Object> ops = ctx.popOperationScope();
-                            ctx.popGraphicsState();
                             com.varnernet.gerb4j.render.BlockOperation block =
                                 new com.varnernet.gerb4j.render.BlockOperation();
                             block.setSRParameters(repeatX.get(), repeatY.get(),

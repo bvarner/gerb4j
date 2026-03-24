@@ -18,17 +18,17 @@ public interface GerberOutputTarget {
     /**
      * Draw a circular aperture
      */
-    void drawCircle(Point2D center, double diameter, Polarity polarity);
+    void drawCircle(Point2D center, double diameter, double rotationDegrees, Polarity polarity);
     
     /**
      * Draw a rectangular aperture
      */
-    void drawRectangle(Point2D center, double width, double height, Polarity polarity);
+    void drawRectangle(Point2D center, double width, double height, double rotationDegrees, Polarity polarity);
     
     /**
      * Draw an obround aperture
      */
-    void drawObround(Point2D center, double width, double height, Polarity polarity);
+    void drawObround(Point2D center, double width, double height, double rotationDegrees, Polarity polarity);
     
     /**
      * Draw a polygon aperture.
@@ -68,4 +68,3 @@ public interface GerberOutputTarget {
      */
     void clearTransformation();
 }
-

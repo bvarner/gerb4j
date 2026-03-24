@@ -130,11 +130,14 @@ public class MacroApertureRenderer {
         double y1    = parseValue(parts[4], ev, params);
         double x2    = parseValue(parts[5], ev, params);
         double y2    = parseValue(parts[6], ev, params);
-        // parts[7] = rotation — ignored for now
+        double rotation = parseValue(parts[7], ev, params);
+
+        double[] start = rotatePoint(x1, y1, rotation);
+        double[] end   = rotatePoint(x2, y2, rotation);
 
         java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
-        path.moveTo(flashPoint.getX() + x1, flashPoint.getY() + y1);
-        path.lineTo(flashPoint.getX() + x2, flashPoint.getY() + y2);
+        path.moveTo(flashPoint.getX() + start[0], flashPoint.getY() + start[1]);
+        path.lineTo(flashPoint.getX() + end[0], flashPoint.getY() + end[1]);
         CircleAperture lineAperture = new CircleAperture("", String.valueOf(width), null);
         target.drawPath(path, lineAperture, effectivePolarity(exposure, polarity));
     }
@@ -149,9 +152,11 @@ public class MacroApertureRenderer {
         double height  = parseValue(parts[3], ev, params);
         double centerX = parseValue(parts[4], ev, params);
         double centerY = parseValue(parts[5], ev, params);
-        // parts[6] = rotation — ignored for now
-        Point2D center = new Point2D.Double(flashPoint.getX() + centerX, flashPoint.getY() + centerY);
-        target.drawRectangle(center, width, height, effectivePolarity(exposure, polarity));
+        double rotation = parseValue(parts[6], ev, params);
+
+        java.awt.geom.Path2D.Double path = rotatedRectPath(
+            flashPoint.getX(), flashPoint.getY(), centerX, centerY, width, height, rotation);
+        target.drawRegion(path, effectivePolarity(exposure, polarity));
     }
 
     /**
@@ -163,7 +168,8 @@ public class MacroApertureRenderer {
             GerberOutputTarget target, Polarity polarity) {
         if (parts.length < 6) return;
         double exposure    = parseValue(parts[1], ev, params);
-        int    numVertices = (int) parseValue(parts[2], ev, params); // ← was parts[1] (bug)
+        int    numVertices = (int) parseValue(parts[2], ev, params);
+        double rotation    = parseValue(parts[parts.length - 1], ev, params); // Last parameter is rotation
 
         java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
         boolean first = true;
@@ -171,11 +177,12 @@ public class MacroApertureRenderer {
         for (int i = 0; i <= numVertices; i++) {
             int xIdx = 3 + i * 2;
             int yIdx = 4 + i * 2;
-            if (xIdx >= parts.length || yIdx >= parts.length) break;
+            if (xIdx >= parts.length - 1 || yIdx >= parts.length - 1) break; // Leave room for rotation
             double x = parseValue(parts[xIdx], ev, params);
             double y = parseValue(parts[yIdx], ev, params);
-            if (first) { path.moveTo(flashPoint.getX() + x, flashPoint.getY() + y); first = false; }
-            else        { path.lineTo(flashPoint.getX() + x, flashPoint.getY() + y); }
+            double[] rot = rotatePoint(x, y, rotation);
+            if (first) { path.moveTo(flashPoint.getX() + rot[0], flashPoint.getY() + rot[1]); first = false; }
+            else        { path.lineTo(flashPoint.getX() + rot[0], flashPoint.getY() + rot[1]); }
         }
         path.closePath();
 
@@ -224,6 +231,54 @@ public class MacroApertureRenderer {
         // Cut out inner hole (CLEAR circle)
         Polarity clear = (polarity == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
         target.drawCircle(center, innerDia, clear);
+    }
+
+    // -----------------------------------------------------------------------
+    // Coordinate helpers
+    // -----------------------------------------------------------------------
+
+    /**
+     * Rotate point (x, y) counter-clockwise by {@code degrees} about the
+     * aperture origin (0, 0).  Positive angles are CCW per the Gerber spec.
+     */
+    private static double[] rotatePoint(double x, double y, double degrees) {
+        if (degrees == 0.0) return new double[]{x, y};
+        double r = Math.toRadians(degrees);
+        double c = Math.cos(r), s = Math.sin(r);
+        return new double[]{x * c - y * s, x * s + y * c};
+    }
+
+    /**
+     * Build a filled rectangle path in Gerber world coordinates,
+     * rotated {@code degrees} CCW about the aperture origin.
+     *
+     * @param flashX  Flash-point X in Gerber units
+     * @param flashY  Flash-point Y in Gerber units
+     * @param cx      Rectangle centre X in aperture-local space
+     * @param cy      Rectangle centre Y in aperture-local space
+     * @param w       Full width
+     * @param h       Full height
+     * @param degrees Rotation angle (CCW, degrees)
+     */
+    private static java.awt.geom.Path2D.Double rotatedRectPath(
+            double flashX, double flashY,
+            double cx, double cy,
+            double w, double h, double degrees) {
+        double hw = w / 2, hh = h / 2;
+        double[][] local = {
+            {cx - hw, cy - hh},
+            {cx + hw, cy - hh},
+            {cx + hw, cy + hh},
+            {cx - hw, cy + hh}
+        };
+        java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
+        for (int i = 0; i < 4; i++) {
+            double[] rot = rotatePoint(local[i][0], local[i][1], degrees);
+            if (i == 0) path.moveTo(flashX + rot[0], flashY + rot[1]);
+            else        path.lineTo(flashX + rot[0], flashY + rot[1]);
+        }
+        path.closePath();
+        return path;
     }
 
     // -----------------------------------------------------------------------

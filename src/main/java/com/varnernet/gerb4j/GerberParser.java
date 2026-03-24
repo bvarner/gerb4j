@@ -75,7 +75,7 @@ public class GerberParser extends BaseParser<Object> {
     Rule FS() {
         Var<GerberContext> gerber = new Var<>();
 
-        Rule fsRule = Sequence(
+        return Sequence(
                 gerber.set((GerberContext) pop()),
                 String("%FS"),
                 String("LA"),
@@ -94,7 +94,6 @@ public class GerberParser extends BaseParser<Object> {
                 },
                 push(gerber.get())
         );
-        return fsRule;
     }
 
     Rule CoordinateDigits() {
@@ -751,10 +750,6 @@ public class GerberParser extends BaseParser<Object> {
         );
     }
 
-    Rule CommentLine() {
-        return Sequence(Ch('0'), AString(new Var<>()), Ch('*'));
-    }
-
     /**
      * Matches a macro variable reference: {@code $N} where N is a positive integer.
      * Variable {@code $0} is not valid per the PEG specification.
@@ -780,22 +775,6 @@ public class GerberParser extends BaseParser<Object> {
                 Ch('*')
         );
     }
-
-    /**
-     * Parameterless Primitive for testing
-     */
-    Rule Primitive() {
-        return FirstOf(
-                Sequence(Ch('0'), AString(new Var<>()), Ch('*')), // comment
-                Sequence(Ch('1'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Optional(Ch(','), Expr()), Ch('*')), // circle
-                Sequence(String("20"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // vector line
-                Sequence(String("21"), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // center line
-                Sequence(Ch('4'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), OneOrMore(Ch(','), Expr(), Ch(','), Expr()), Ch(','), Expr(), Ch('*')), // outline
-                Sequence(Ch('5'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')), // polygon
-                Sequence(Ch('7'), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch(','), Expr(), Ch('*')) // thermal
-        );
-    }
-
 
     Rule Expr() {
         return FirstOf(
@@ -1121,10 +1100,6 @@ public class GerberParser extends BaseParser<Object> {
         return Sequence(OneOrMore(Digit()), result.set(Integer.parseInt(match())));
     }
 
-    Rule Integer(final Var<Integer> result) {
-        Var<String> sign = new Var<>("");
-        return Sequence(Optional(Sequence(AnyOf("+-"), sign.set(match()))), OneOrMore(Digit()), result.set(Integer.parseInt(sign.get() + match())));
-    }
 
     Rule UnsignedDecimal(Var<String> result) {
         return Sequence(

@@ -17,15 +17,9 @@ import com.varnernet.gerb4j.render.GerberOutputTarget;
 public class MacroApertureRenderer {
 
     private final GerberContext context;
-    private final MacroPrimitiveParser primitiveParser;
 
     public MacroApertureRenderer(GerberContext context) {
-        this(context, new MacroPrimitiveParser());
-    }
-
-    public MacroApertureRenderer(GerberContext context, MacroPrimitiveParser parser) {
         this.context = context;
-        this.primitiveParser = parser;
     }
 
     /**

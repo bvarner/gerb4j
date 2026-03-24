@@ -3,7 +3,6 @@ package com.varnernet.gerb4j.render;
 import java.awt.*;
 import java.awt.geom.*;
 import com.varnernet.gerb4j.Aperture;
-import com.varnernet.gerb4j.CircleAperture;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 
@@ -23,7 +22,6 @@ public class Graphics2DTarget implements GerberOutputTarget {
     
     // Store bounds for coordinate transformation
     private double minX = Double.POSITIVE_INFINITY;
-    private double minY = Double.POSITIVE_INFINITY;
     private double maxY = Double.NEGATIVE_INFINITY;
     
     public Graphics2DTarget(Graphics2D g2d, double scale) {
@@ -45,13 +43,12 @@ public class Graphics2DTarget implements GerberOutputTarget {
      * @param scale The scale factor (pixels per unit)
      * @param darkColor Color for DARK polarity
      * @param clearColor Color for CLEAR polarity
-     * @param minY Minimum Y coordinate in Gerber space
      * @param maxY Maximum Y coordinate in Gerber space
      */
     public Graphics2DTarget(Graphics2D g2d, double scale, Color darkColor, Color clearColor, 
-                           double minY, double maxY) {
+                           double maxY) {
         this(g2d, scale, darkColor, clearColor,
-             Double.POSITIVE_INFINITY, minY, maxY);
+             Double.POSITIVE_INFINITY, maxY);
     }
 
     /**
@@ -70,20 +67,19 @@ public class Graphics2DTarget implements GerberOutputTarget {
     public Graphics2DTarget(Graphics2D g2d, double scale, Color darkColor, Color clearColor,
                            Rectangle2D bounds) {
         this(g2d, scale, darkColor, clearColor,
-             bounds.getMinX(), bounds.getMinY(), bounds.getMaxY());
+             bounds.getMinX(), bounds.getMaxY());
     }
 
     /**
      * Internal constructor — all others delegate here.
      */
     private Graphics2DTarget(Graphics2D g2d, double scale, Color darkColor, Color clearColor,
-                            double minX, double minY, double maxY) {
+                            double minX, double maxY) {
         this.g2d = g2d;
         this.scale = scale;
         this.darkColor = darkColor;
         this.clearColor = clearColor;
         this.minX = minX;
-        this.minY = minY;
         this.maxY = maxY;
         
         // Save the base transform with Y-axis flip applied
@@ -91,7 +87,7 @@ public class Graphics2DTarget implements GerberOutputTarget {
         this.currentTransform = new AffineTransform(baseTransform);
         
         // Apply coordinate transformation if we have valid bounds
-        if (minY < Double.POSITIVE_INFINITY && maxY > Double.NEGATIVE_INFINITY) {
+        if (maxY > Double.NEGATIVE_INFINITY) {
             applyCoordinateTransform();
         }
         
@@ -328,20 +324,6 @@ public class Graphics2DTarget implements GerberOutputTarget {
      */
     public void setScale(double scale) {
         this.scale = scale;
-    }
-    
-    /**
-     * Set the color for dark polarity
-     */
-    public void setDarkColor(Color color) {
-        this.darkColor = color;
-    }
-    
-    /**
-     * Set the color for clear polarity
-     */
-    public void setClearColor(Color color) {
-        this.clearColor = color;
     }
     
     @Override

@@ -11,7 +11,9 @@ import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.varnernet.gerb4j.render.BlockOperation;
 import com.varnernet.gerb4j.render.DrawingOperation;
+import com.varnernet.gerb4j.render.GerberOperation;
 
 /**
  * Basic Rules of the design of the GerberParser:
@@ -171,8 +173,8 @@ public class GerberParser extends BaseParser<Object> {
                         
                         // Capture FROM point BEFORE updating currentPoint to the destination.
                         // This is the arc start for G02/G03 and the pen position for linear draws.
-                        Point2D fromPoint = ctx.currentPoint != null
-                                ? new Point2D.Double(ctx.currentPoint.getX(), ctx.currentPoint.getY())
+                        Point2D fromPoint = ctx.getCurrentPoint() != null
+                                ? new Point2D.Double(ctx.getCurrentPoint().getX(), ctx.getCurrentPoint().getY())
                                 : new Point2D.Double(0, 0);
                         
                         double x = fromPoint.getX();
@@ -180,8 +182,8 @@ public class GerberParser extends BaseParser<Object> {
                         
                         // Resolve destination coordinates
                         if (xDest.get() != null || yDest.get() != null) {
-                            x = xDest.get() != null ? ctx.format.getX(xDest.get()) : x;
-                            y = yDest.get() != null ? ctx.format.getY(yDest.get()) : y;
+                            x = xDest.get() != null ? ctx.getFormat().getX(xDest.get()) : x;
+                            y = yDest.get() != null ? ctx.getFormat().getY(yDest.get()) : y;
                             ctx.setCurrentPoint(x, y);
                         }
                         
@@ -190,34 +192,29 @@ public class GerberParser extends BaseParser<Object> {
                         // Extract arc centre offset if specified (I/J for G02/G03)
                         Point2D interpolationPoint = null;
                         if (xOffset.get() != null || yOffset.get() != null) {
-                            double ix = xOffset.get() != null ? ctx.format.getX(xOffset.get()) : 0.0;
-                            double iy = yOffset.get() != null ? ctx.format.getY(yOffset.get()) : 0.0;
+                            double ix = xOffset.get() != null ? ctx.getFormat().getX(xOffset.get()) : 0.0;
+                            double iy = yOffset.get() != null ? ctx.getFormat().getY(yOffset.get()) : 0.0;
                             interpolationPoint = new Point2D.Double(ix, iy);
                         }
                         
                         // Capture arc direction at parse time (G02=CW, G03=CCW).
-                        // Must be stored per-operation; the global mode reflects only the
-                        // last G02/G03 seen, which changes as parsing proceeds.
                         boolean clockwise = (ctx.getInterpolationMode() == InterpolationMode.CLOCKWISE_ARC);
                         
                         if (ctx.isInRegion()) {
                             if (interpolationPoint != null) {
-                                // Arc segment inside region — fromPoint is the correct arc start
                                 ctx.addArcToRegion(fromPoint, point, interpolationPoint, clockwise);
                             } else {
-                                // Linear segment inside region
                                 ctx.addPointToRegion(point);
                             }
                         } else {
-                            // Outside region: record as a DRAW operation for later rendering
                             DrawingOperation op = new DrawingOperation(
                                 DrawingOperation.Type.DRAW,
-                                ctx.currentApertureId,
+                                ctx.getCurrentApertureId(),
                                 point,
-                                ctx.polarity,
-                                ctx.mirroring,
-                                ctx.rotation,
-                                ctx.scaling,
+                                ctx.getPolarity(),
+                                ctx.getMirroring(),
+                                ctx.getRotation(),
+                                ctx.getScaling(),
                                 interpolationPoint,
                                 clockwise
                             );
@@ -247,34 +244,29 @@ public class GerberParser extends BaseParser<Object> {
                     @Override
                     public boolean run(Context context) {
                         GerberContext ctx = gerber.get();
-                        double x = ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0;
-                        double y = ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0;
-                        
+                        double x = ctx.getCurrentPoint() != null ? ctx.getCurrentPoint().getX() : 0.0;
+                        double y = ctx.getCurrentPoint() != null ? ctx.getCurrentPoint().getY() : 0.0;
+
                         // Update current point if coordinates specified
                         if (xDest.get() != null || yDest.get() != null) {
-                            x = xDest.get() != null ? ctx.format.getX(xDest.get()) : x;
-                            y = yDest.get() != null ? ctx.format.getY(yDest.get()) : y;
+                            x = xDest.get() != null ? ctx.getFormat().getX(xDest.get()) : x;
+                            y = yDest.get() != null ? ctx.getFormat().getY(yDest.get()) : y;
                             ctx.setCurrentPoint(x, y);
                         }
                         
                         Point2D point = new Point2D.Double(x, y);
                         
                         if (ctx.isInRegion()) {
-                            // D02 inside a region starts a new contour.
-                            // Per the Ucamco spec each contour begins with D02.
-                            // startContourInRegion() closes any previously open contour
-                            // and begins a new one with moveTo.
                             ctx.startContourInRegion(point);
                         } else {
-                            // Outside a region: record as MOVE operation
                             DrawingOperation op = new DrawingOperation(
                                 DrawingOperation.Type.MOVE,
-                                ctx.currentApertureId,
+                                ctx.getCurrentApertureId(),
                                 point,
-                                ctx.polarity,
-                                ctx.mirroring,
-                                ctx.rotation,
-                                ctx.scaling,
+                                ctx.getPolarity(),
+                                ctx.getMirroring(),
+                                ctx.getRotation(),
+                                ctx.getScaling(),
                                 null
                             );
                             ctx.recordOperation(op);
@@ -305,8 +297,8 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(Context context) {
                         GerberContext ctx = gerber.get();
                         // Use current point if coordinates not specified
-                        double x = xDest.get() != null ? ctx.format.getX(xDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getX() : 0.0);
-                        double y = yDest.get() != null ? ctx.format.getY(yDest.get()) : (ctx.currentPoint != null ? ctx.currentPoint.getY() : 0.0);
+                        double x = xDest.get() != null ? ctx.getFormat().getX(xDest.get()) : (ctx.getCurrentPoint() != null ? ctx.getCurrentPoint().getX() : 0.0);
+                        double y = yDest.get() != null ? ctx.getFormat().getY(yDest.get()) : (ctx.getCurrentPoint() != null ? ctx.getCurrentPoint().getY() : 0.0);
                         
                         // Update flash position if coordinates specified
                         if (xDest.get() != null || yDest.get() != null) {
@@ -317,12 +309,12 @@ public class GerberParser extends BaseParser<Object> {
                         Point2D point = new Point2D.Double(x, y);
                         DrawingOperation op = new DrawingOperation(
                             DrawingOperation.Type.FLASH,
-                            ctx.currentApertureId,
+                            ctx.getCurrentApertureId(),
                             point,
-                            ctx.polarity,
-                            ctx.mirroring,
-                            ctx.rotation,
-                            ctx.scaling,
+                            ctx.getPolarity(),
+                            ctx.getMirroring(),
+                            ctx.getRotation(),
+                            ctx.getScaling(),
                             null
                         );
                         ctx.recordOperation(op);
@@ -894,7 +886,7 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(Context context) {
                         GerberContext ctx = currentParsingContext.get();
                         if (ctx != null) {
-                            java.util.List<Object> ops = ctx.popOperationScope();
+                            java.util.List<GerberOperation> ops = ctx.popOperationScope();
                             // Strip "D" prefix from the aperture identifier
                             String id = blockId.get() != null
                                     ? blockId.get().substring(1) : null;
@@ -945,12 +937,12 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(Context context) {
                         GerberContext ctx = currentParsingContext.get();
                         if (ctx != null) {
-                            java.util.List<Object> ops = ctx.popOperationScope();
+                            java.util.List<GerberOperation> ops = ctx.popOperationScope();
                             com.varnernet.gerb4j.render.BlockOperation block =
                                 new com.varnernet.gerb4j.render.BlockOperation();
                             block.setSRParameters(repeatX.get(), repeatY.get(),
                                                   offsetI.get(), offsetJ.get());
-                            for (Object op : ops) {
+                            for (GerberOperation op : ops) {
                                 block.addOperation(op);
                             }
                             ctx.recordBlockOperation(block);

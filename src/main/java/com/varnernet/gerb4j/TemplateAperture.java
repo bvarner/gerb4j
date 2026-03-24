@@ -1,9 +1,11 @@
 package com.varnernet.gerb4j;
 
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.varnernet.gerb4j.render.GerberOutputTarget;
 
 /**
  * A macro-based aperture (Gerber %ADD…macroName…%).
@@ -12,9 +14,17 @@ import java.util.Map;
  * of parameter values.  {@link #getBounds()} computes the bounding box by
  * expanding the macro's primitives — no external calculator needed.</p>
  *
- * <p>Two-phase initialisation is required because the macro definition may not
- * be known at parse time: construct first, then call {@link #setMacro(MacroDefinition)}
- * once the macro has been registered in the context.</p>
+ * <p>{@link #render(Point2D, GerberOutputTarget, Polarity)} delegates to
+ * {@link MacroApertureRenderer} using the already-stored {@link MacroDefinition},
+ * removing the need for the renderer to reach back through a {@code GerberContext}
+ * to look up the macro.</p>
+ *
+ * <h3>Initialization</h3>
+ * <p>Prefer the full constructor
+ * {@link #TemplateAperture(String, String, List, MacroDefinition, Map)} when both
+ * the macro and evaluated variables are available (they always are at AD time).
+ * The no-macro constructors and the {@code setMacro} / {@code setEvaluatedVariables}
+ * mutators are kept for backward compatibility with the parser.</p>
  */
 public class TemplateAperture extends Aperture {
     private final String templateName;
@@ -22,23 +32,41 @@ public class TemplateAperture extends Aperture {
     private Map<Integer, Double> evaluatedVariables;
     private MacroDefinition macro;
 
-    /** Cached bounds, computed (lazily) when the macro is set. */
+    /** Cached bounds, computed lazily when the macro is set. */
     private Rectangle2D cachedBounds;
 
-    public TemplateAperture(final String id, final String templateName, final List<String> parameters) {
+    // ── Constructors ──────────────────────────────────────────────────────────
+
+    /**
+     * Full constructor — both macro and variables known at construction time.
+     * This is the preferred constructor; it produces a fully-initialised object.
+     */
+    public TemplateAperture(final String id, final String templateName,
+                             final List<String> parameters,
+                             final MacroDefinition macro,
+                             final Map<Integer, Double> evaluatedVariables) {
         super(id);
-        this.templateName = templateName;
-        this.parameters = parameters;
+        this.templateName       = templateName;
+        this.parameters         = parameters;
+        this.macro              = macro;
+        this.evaluatedVariables = evaluatedVariables != null
+                                  ? new HashMap<>(evaluatedVariables)
+                                  : new HashMap<>();
+    }
+
+    /**
+     * Legacy constructor used when the macro is not yet available.
+     * Call {@link #setMacro} and {@link #setEvaluatedVariables} before use.
+     */
+    public TemplateAperture(final String id, final String templateName,
+                             final List<String> parameters) {
+        super(id);
+        this.templateName       = templateName;
+        this.parameters         = parameters;
         this.evaluatedVariables = new HashMap<>();
     }
 
-    public String getTemplateName() {
-        return templateName;
-    }
-
-    public List<String> getParameters() {
-        return parameters;
-    }
+    // ── Mutators (legacy — prefer the full constructor) ────────────────────────
 
     /**
      * Sets the evaluated macro variables ($1, $2, … with their computed values).
@@ -46,25 +74,33 @@ public class TemplateAperture extends Aperture {
      */
     public void setEvaluatedVariables(final Map<Integer, Double> evaluatedVariables) {
         this.evaluatedVariables = new HashMap<>(evaluatedVariables);
-        this.cachedBounds = null; // invalidate cache
+        this.cachedBounds = null;
     }
 
     /**
-     * Binds the macro definition and immediately computes the bounding box.
+     * Binds the macro definition and immediately invalidates the bounds cache.
      */
     public void setMacro(final MacroDefinition macro) {
-        this.macro = macro;
-        this.cachedBounds = null; // force recompute
+        this.macro        = macro;
+        this.cachedBounds = null;
     }
+
+    // ── Accessors ─────────────────────────────────────────────────────────────
+
+    public String getTemplateName() { return templateName; }
+
+    public List<String> getParameters() { return parameters; }
+
+    public MacroDefinition getMacro() { return macro; }
+
+    public Map<Integer, Double> getEvaluatedVariables() {
+        return new HashMap<>(evaluatedVariables);
+    }
+
+    // ── Geometry ──────────────────────────────────────────────────────────────
 
     /**
      * Returns the bounding box of this macro aperture in flash-relative coordinates.
-     *
-     * <p>Macro primitives are rendered at {@code flashPoint + primitiveOffset}, so
-     * the raw union of primitive bounds is already expressed relative to the flash
-     * point.  Callers compute the world-space extent as
-     * {@code flashX + getBounds().getMinX()} etc., which is consistent with how
-     * {@link com.varnernet.gerb4j.MacroApertureRenderer} places each primitive.</p>
      */
     @Override
     public Rectangle2D getBounds() {
@@ -80,16 +116,28 @@ public class TemplateAperture extends Aperture {
             }
         }
 
-        if (raw == null) return null;
-
         cachedBounds = raw;
         return cachedBounds;
     }
 
+    // ── Rendering ─────────────────────────────────────────────────────────────
+
     /**
-     * Gets the evaluated variables for this macro instance.
+     * Render this macro aperture at {@code flashPoint}.
+     *
+     * <p>Uses the already-stored {@link MacroDefinition} — no context look-up
+     * required, eliminating the dependency on {@code GerberContext} that
+     * previously lived in {@link MacroApertureRenderer}.</p>
      */
-    public Map<Integer, Double> getEvaluatedVariables() {
-        return new HashMap<>(evaluatedVariables);
+    @Override
+    public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
+        if (macro == null) {
+            // Fallback: draw a tiny circle so the flash is at least visible
+            target.drawCircle(flashPoint, 0.1, 0.0, polarity);
+            return;
+        }
+        MacroApertureRenderer renderer = new MacroApertureRenderer();
+        renderer.renderMacroAperture(macro, evaluatedVariables, parameters,
+                                     flashPoint, target, polarity);
     }
 }

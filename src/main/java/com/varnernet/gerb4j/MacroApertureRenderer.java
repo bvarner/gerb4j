@@ -8,49 +8,74 @@ import com.varnernet.gerb4j.render.GerberOutputTarget;
 /**
  * Renders Gerber macro apertures by expanding their primitives.
  *
- * When a macro aperture is flashed via D03, this class:
- * 1. Gets the macro definition from the template aperture
- * 2. Evaluates macro variables with aperture parameters
- * 3. Iterates through macro primitives
- * 4. Renders each primitive at the flash location
+ * <p>This class no longer requires a {@link GerberContext} — it operates purely
+ * on the {@link MacroDefinition} and the evaluated variables that are already
+ * stored in the {@link TemplateAperture}.  This removes an unnecessary dependency
+ * on the God-object that previously caused the renderer to reach back through the
+ * context to look up something the aperture already had.</p>
+ *
+ * <p>When a macro aperture is flashed via D03, this class:</p>
+ * <ol>
+ *   <li>Iterates through macro primitives</li>
+ *   <li>Evaluates macro expressions with aperture parameters</li>
+ *   <li>Renders each primitive at the flash location</li>
+ * </ol>
  */
 public class MacroApertureRenderer {
 
-    private final GerberContext context;
-
-    public MacroApertureRenderer(GerberContext context) {
-        this.context = context;
-    }
+    /** Default no-argument constructor — no context needed. */
+    public MacroApertureRenderer() {}
 
     /**
      * Renders a macro aperture at the specified location.
+     *
+     * @param macro           The macro definition to render
+     * @param evaluatedVars   Pre-evaluated variable map ($1→value, …)
+     * @param parameters      Raw parameter strings from the AD command
+     * @param flashPoint      Flash position in Gerber coordinates
+     * @param target          Output target
+     * @param polarity        Effective polarity
      */
     public void renderMacroAperture(
-            TemplateAperture template,
+            MacroDefinition macro,
+            Map<Integer, Double> evaluatedVars,
+            List<String> parameters,
             Point2D flashPoint,
             GerberOutputTarget target,
             Polarity polarity) {
 
-        MacroDefinition macro = context.getMacro(template.getTemplateName());
-        if (macro == null) {
-            target.drawCircle(flashPoint, 0.1, 0.0, polarity);
-            return;
-        }
-
-        Map<Integer, Double> evaluatedVars = template.getEvaluatedVariables();
         if (evaluatedVars == null || evaluatedVars.isEmpty()) {
             try {
-                evaluatedVars = macro.evaluateVariables(template.getParameters());
+                evaluatedVars = macro.evaluateVariables(parameters);
             } catch (Exception e) {
+                // Log warning and fall back to a tiny circle so the flash is visible
+                System.err.println("[MacroApertureRenderer] Failed to evaluate variables for macro "
+                        + macro.getName() + ": " + e.getMessage());
                 target.drawCircle(flashPoint, 0.1, 0.0, polarity);
                 return;
             }
         }
 
         for (String primitiveDef : macro.getPrimitives()) {
-            renderPrimitive(primitiveDef, flashPoint, evaluatedVars,
-                    template.getParameters(), target, polarity);
+            renderPrimitive(primitiveDef, flashPoint, evaluatedVars, parameters, target, polarity);
         }
+    }
+
+    /**
+     * Convenience overload for the legacy {@link TemplateAperture}-based call site.
+     */
+    public void renderMacroAperture(
+            TemplateAperture template,
+            Point2D flashPoint,
+            GerberOutputTarget target,
+            Polarity polarity) {
+        MacroDefinition macro = template.getMacro();
+        if (macro == null) {
+            target.drawCircle(flashPoint, 0.1, 0.0, polarity);
+            return;
+        }
+        renderMacroAperture(macro, template.getEvaluatedVariables(),
+                            template.getParameters(), flashPoint, target, polarity);
     }
 
     // -----------------------------------------------------------------------
@@ -84,7 +109,9 @@ public class MacroApertureRenderer {
                 case "7":  renderThermalPrimitive(parts, flashPoint, evaluatedVars, parameters, target, polarity); break;
             }
         } catch (Exception e) {
-            // Silently skip malformed primitives
+            // Log a warning rather than silently swallowing the error
+            System.err.println("[MacroApertureRenderer] Skipping malformed primitive \""
+                    + primitiveDefinition + "\": " + e.getMessage());
         }
     }
 

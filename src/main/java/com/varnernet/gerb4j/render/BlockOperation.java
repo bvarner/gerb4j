@@ -7,13 +7,13 @@ import java.util.List;
  * Represents a Step-and-Repeat block (SR) that groups drawing operations
  * and repeats them at regularly-spaced positions.
  *
- * Aperture Blocks (AB) are handled separately via
- * {@link com.varnernet.gerb4j.BlockAperture}.
+ * <p>Aperture Blocks (AB) are handled separately via
+ * {@link com.varnernet.gerb4j.BlockAperture}.</p>
  */
-public class BlockOperation {
+public final class BlockOperation implements GerberOperation {
 
-    /** Mixed list: DrawingOperation and/or RegionPath objects in source order. */
-    private final List<Object> operations;
+    /** Type-safe list of operations contained in this SR block. */
+    private final List<GerberOperation> operations;
 
     // SR parameters
     private Integer repeatX;
@@ -25,9 +25,10 @@ public class BlockOperation {
         this.operations = new ArrayList<>();
     }
 
-    public List<Object> getOperations() { return operations; }
+    /** Returns a defensive copy of the operation list. */
+    public List<GerberOperation> getOperations() { return new ArrayList<>(operations); }
 
-    public void addOperation(Object op) { operations.add(op); }
+    public void addOperation(GerberOperation op) { operations.add(op); }
 
     public void setSRParameters(Integer repeatX, Integer repeatY, Double offsetI, Double offsetJ) {
         this.repeatX = repeatX;

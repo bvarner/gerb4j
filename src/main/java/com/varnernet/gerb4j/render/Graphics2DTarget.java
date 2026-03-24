@@ -3,6 +3,7 @@ package com.varnernet.gerb4j.render;
 import java.awt.*;
 import java.awt.geom.*;
 import com.varnernet.gerb4j.Aperture;
+import com.varnernet.gerb4j.ApertureTransform;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 
@@ -279,28 +280,11 @@ public class Graphics2DTarget implements GerberOutputTarget {
     
     @Override
     public void setTransformation(Double rotationDegrees, Double scaleFactor, Mirror mirroring) {
+        // Delegate the "compose mirror → rotation → scaling" logic to ApertureTransform
+        // so there is a single canonical implementation shared with the bounds calculator.
+        ApertureTransform t = new ApertureTransform(mirroring, rotationDegrees, scaleFactor);
         currentTransform = new AffineTransform(baseTransform);
-        
-        // Apply rotation
-        if (rotationDegrees != null && rotationDegrees != 0) {
-            currentTransform.rotate(Math.toRadians(rotationDegrees));
-        }
-        
-        // Apply scaling
-        if (scaleFactor != null && scaleFactor != 1.0) {
-            currentTransform.scale(scaleFactor, scaleFactor);
-        }
-        
-        // Apply mirroring
-        if (mirroring != null && mirroring != Mirror.NONE) {
-            if (mirroring == Mirror.X) {
-                currentTransform.scale(-1, 1);
-            } else if (mirroring == Mirror.Y) {
-                currentTransform.scale(1, -1);
-            } else if (mirroring == Mirror.XY) {
-                currentTransform.scale(-1, -1);
-            }
-        }
+        currentTransform.concatenate(t.toAffineTransform());
     }
     
     @Override

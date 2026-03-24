@@ -45,10 +45,10 @@ public class UcamcoSpecComplianceTest {
         assertEquals("Final Y should be 0", 0.0, ctx.getCurrentPoint().getY(), 0.001);
         
         // Verify format was set correctly (26 = 2 leading, 6 trailing)
-        assertNotNull("Format should be set", ctx.format);
-        
+        assertNotNull("Format should be set", ctx.getFormat());
+
         // Verify mode was set (MM = metric)
-        assertNotNull("Mode should be set", ctx.unit);
+        assertNotNull("Mode should be set", ctx.getUnit());
     }
 
     /**
@@ -138,14 +138,14 @@ public class UcamcoSpecComplianceTest {
     public void testModeSpecification_Metric() {
         String input = "%FSLAX26Y26*%\n%MOMM*%\nM02*";
         GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
-        assertEquals("Mode should be MM (metric)", Mode.MM, ctx.unit);
+        assertEquals("Mode should be MM (metric)", Mode.MM, ctx.getUnit());
     }
 
     @Test
     public void testModeSpecification_Imperial() {
         String input = "%FSLAX26Y26*%\n%MOIN*%\nM02*";
         GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
-        assertEquals("Mode should be IN (imperial)", Mode.IN, ctx.unit);
+        assertEquals("Mode should be IN (imperial)", Mode.IN, ctx.getUnit());
     }
 
     /**
@@ -212,7 +212,7 @@ public class UcamcoSpecComplianceTest {
         String input = "%FSLAX26Y26*%\nG04 This is a comment*\n%MOMM*%\nM02*";
         GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
         assertNotNull("Should parse successfully with comments", ctx);
-        assertEquals("Mode should still be set despite comment", Mode.MM, ctx.unit);
+        assertEquals("Mode should still be set despite comment", Mode.MM, ctx.getUnit());
     }
 
     /**

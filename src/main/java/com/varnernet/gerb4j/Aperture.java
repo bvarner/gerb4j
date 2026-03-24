@@ -1,17 +1,22 @@
 package com.varnernet.gerb4j;
 
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import com.varnernet.gerb4j.render.GerberOutputTarget;
 
 /**
  * Base class for all Gerber aperture types.
  *
- * <p>Each subclass knows its own geometry and is responsible for reporting it.
+ * <p>Each subclass knows its own geometry and is responsible for reporting it
+ * <em>and</em> for rendering itself.
  * {@link #getBounds()} returns the aperture's extent in local aperture coordinates
- * (i.e., centred at the origin, before any flash translation).
+ * (centred at the origin, before any flash translation).
  * {@link #getStrokeWidth()} returns the effective pen width when this aperture
- * is used for a linear draw (D01).  Standard apertures for drawing are always
- * circular, so the default is 0.0 (use a hairline); {@link CircleAperture}
- * overrides this to return its diameter.</p>
+ * is used for a linear draw (D01).
+ * {@link #render(Point2D, GerberOutputTarget, Polarity)} draws the aperture
+ * body at the given flash point, then punches any circular hole (if present)
+ * as a CLEAR overlay — the same behaviour that was previously duplicated four
+ * times in {@code GerberContext.renderAperture()}.</p>
  */
 public abstract class Aperture {
     private final String id;
@@ -40,5 +45,26 @@ public abstract class Aperture {
      */
     public double getStrokeWidth() {
         return 0.0;
+    }
+
+    /**
+     * Render this aperture as a flash (D03) at {@code flashPoint}.
+     *
+     * <p>The default implementation does nothing; concrete subclasses override
+     * this to draw their body shape and, if applicable, punch a circular hole.</p>
+     *
+     * @param flashPoint The world-space position at which the aperture origin is placed.
+     * @param target     The output target that receives the drawing calls.
+     * @param polarity   The effective polarity (DARK or CLEAR).
+     */
+    public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
+        // Default: nothing rendered (e.g. BlockAperture handled by the orchestrator)
+    }
+
+    /**
+     * Helper: return the inverted polarity (used when punching the hole).
+     */
+    protected static Polarity invertPolarity(Polarity p) {
+        return p == Polarity.DARK ? Polarity.CLEAR : Polarity.DARK;
     }
 }

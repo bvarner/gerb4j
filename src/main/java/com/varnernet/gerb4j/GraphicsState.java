@@ -3,10 +3,10 @@ package com.varnernet.gerb4j;
 import java.awt.geom.Point2D;
 
 /**
- * Represents the graphics state in the Gerber rendering pipeline.
+ * Immutable snapshot of the Gerber graphics state.
  *
- * Per Ucamco specification page 15, the graphics state saved/restored
- * on block entry/exit (AB, SR) includes:
+ * <p>Per Ucamco specification page 15, the state saved/restored on block
+ * entry/exit (AB, SR) includes:</p>
  * <ul>
  *   <li>Current point (X, Y)</li>
  *   <li>Current aperture selection (Dnn)</li>
@@ -14,53 +14,68 @@ import java.awt.geom.Point2D;
  *   <li>Mirroring (LM)</li>
  *   <li>Rotation (LR)</li>
  *   <li>Scaling (LS)</li>
- *   <li>Plot state (G01/G02/G03)</li>
  * </ul>
  *
- * Note: Aperture <em>definitions</em> (AD, AB) are global and are
+ * <p>Note: Aperture <em>definitions</em> (AD, AB) are global and are
  * <strong>not</strong> part of the graphics state.
+ * {@code PlotState} has been removed — {@link InterpolationMode} is the
+ * canonical interpolation-mode type and is tracked separately.</p>
  */
-public class GraphicsState {
-    public Point2D currentPoint;
-    public String currentApertureId;
-    public Polarity polarity;
-    public Mirror mirroring;
-    public Double rotation;
-    public Double scaling;
-    public PlotState plotState;
-    
+public final class GraphicsState {
+
+    private final Point2D currentPoint;
+    private final String currentApertureId;
+    private final Polarity polarity;
+    private final Mirror mirroring;
+    private final Double rotation;
+    private final Double scaling;
+
     /**
-     * Create a new graphics state with default values.
+     * Create a snapshot with all given values.
      */
+    public GraphicsState(Point2D currentPoint, String currentApertureId,
+                         Polarity polarity, Mirror mirroring,
+                         Double rotation, Double scaling) {
+        this.currentPoint     = currentPoint != null
+                                ? new Point2D.Double(currentPoint.getX(), currentPoint.getY())
+                                : null;
+        this.currentApertureId = currentApertureId;
+        this.polarity          = polarity != null ? polarity : Polarity.DARK;
+        this.mirroring         = mirroring != null ? mirroring : Mirror.NONE;
+        this.rotation          = rotation;
+        this.scaling           = scaling;
+    }
+
+    /** Create a default (power-on) graphics state. */
     public GraphicsState() {
-        this.currentPoint = null;
-        this.currentApertureId = null;
-        this.polarity = Polarity.DARK;
-        this.mirroring = Mirror.NONE;
-        this.rotation = null;
-        this.scaling = null;
-        this.plotState = PlotState.MOVE;
+        this(null, null, Polarity.DARK, Mirror.NONE, null, null);
     }
-    
-    /**
-     * Create a copy of another graphics state (for stack push).
-     */
+
+    /** Copy constructor — produces an independent snapshot. */
     public GraphicsState(GraphicsState other) {
-        this.currentPoint = other.currentPoint != null ? 
-            new Point2D.Double(other.currentPoint.getX(), other.currentPoint.getY()) : null;
-        this.currentApertureId = other.currentApertureId;
-        this.polarity = other.polarity;
-        this.mirroring = other.mirroring;
-        this.rotation = other.rotation;
-        this.scaling = other.scaling;
-        this.plotState = other.plotState;
+        this(other.currentPoint, other.currentApertureId,
+             other.polarity, other.mirroring, other.rotation, other.scaling);
     }
-    
+
+    // ── Accessors ─────────────────────────────────────────────────────────────
+
+    /** Current pen position, or {@code null} if not yet set. */
+    public Point2D getCurrentPoint() {
+        return currentPoint != null
+               ? new Point2D.Double(currentPoint.getX(), currentPoint.getY())
+               : null;
+    }
+
+    public String getCurrentApertureId() { return currentApertureId; }
+    public Polarity getPolarity()        { return polarity; }
+    public Mirror getMirroring()         { return mirroring; }
+    public Double getRotation()          { return rotation; }
+    public Double getScaling()           { return scaling; }
+
     @Override
     public String toString() {
         return String.format(
-            "GraphicsState[point=%s, aperture=%s, polarity=%s, mirror=%s, rot=%s, scale=%s, plot=%s]",
-            currentPoint, currentApertureId, polarity, mirroring, rotation, scaling, plotState
-        );
+            "GraphicsState[point=%s, aperture=%s, polarity=%s, mirror=%s, rot=%s, scale=%s]",
+            currentPoint, currentApertureId, polarity, mirroring, rotation, scaling);
     }
 }

@@ -1,6 +1,8 @@
 package com.varnernet.gerb4j;
 
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import com.varnernet.gerb4j.render.GerberOutputTarget;
 
 public class CircleAperture extends Aperture {
     private final double diameter;
@@ -31,5 +33,13 @@ public class CircleAperture extends Aperture {
     @Override
     public double getStrokeWidth() {
         return diameter;
+    }
+
+    @Override
+    public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
+        target.drawCircle(flashPoint, diameter, 0.0, polarity);
+        if (holeDiameter > 0) {
+            target.drawCircle(flashPoint, holeDiameter, 0.0, invertPolarity(polarity));
+        }
     }
 }

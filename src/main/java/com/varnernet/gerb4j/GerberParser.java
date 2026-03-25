@@ -1046,6 +1046,7 @@ public class GerberParser extends BaseParser<Object> {
                         LS(),
                         RegionStatement(),
                         ABStatement(),
+                        SRStatement(),
                         TF(),
                         TA(),
                         TO(),

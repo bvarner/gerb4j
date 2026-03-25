@@ -133,8 +133,8 @@ certain board edge geometries.
 The `Block()` rule (used inside AB and SR) does not include `SRStatement` as
 an alternative.  Nested SR blocks are valid per spec.
 
-- [ ] Add `SRStatement` to the `Block()` rule.
-- [ ] Verify that nested SR operations flatten correctly in bounds and rendering.
+- [✅] Add `SRStatement` to the `Block()` rule.
+- [✅] Verify that nested SR operations flatten correctly in bounds and rendering.
 
 ### 2.6 `FormatSpecification` fields are package-private
 **File:** `FormatSpecification.java`

@@ -47,6 +47,7 @@ public class GerberParser extends BaseParser<Object> {
                         G01(),
                         G02(),
                         G03(),
+                        G74(),
                         G75(),
                         LP(),
                         LM(),
@@ -199,10 +200,12 @@ public class GerberParser extends BaseParser<Object> {
                         
                         // Capture arc direction at parse time (G02=CW, G03=CCW).
                         boolean clockwise = (ctx.getInterpolationMode() == InterpolationMode.CLOCKWISE_ARC);
+                        // Capture quadrant mode at parse time (G74=SINGLE, G75=MULTI).
+                        QuadrantMode quadrantMode = ctx.getQuadrantMode();
                         
                         if (ctx.isInRegion()) {
                             if (interpolationPoint != null) {
-                                ctx.addArcToRegion(fromPoint, point, interpolationPoint, clockwise);
+                                ctx.addArcToRegion(fromPoint, point, interpolationPoint, clockwise, quadrantMode);
                             } else {
                                 ctx.addPointToRegion(point);
                             }
@@ -216,7 +219,8 @@ public class GerberParser extends BaseParser<Object> {
                                 ctx.getRotation(),
                                 ctx.getScaling(),
                                 interpolationPoint,
-                                clockwise
+                                clockwise,
+                                quadrantMode
                             );
                             ctx.recordOperation(op);
                         }
@@ -375,7 +379,20 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule G75() {
-        return String("G75*");
+        // Multi-quadrant arc mode (§4.7.3) — the default.
+        return Sequence(
+            String("G75*"),
+            new Action() {
+                @Override
+                public boolean run(Context context) {
+                    GerberContext ctx = currentParsingContext.get();
+                    if (ctx != null) {
+                        ctx.setQuadrantMode(QuadrantMode.MULTI);
+                    }
+                    return true;
+                }
+            }
+        );
     }
 
     /**
@@ -868,14 +885,16 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule G74() {
-        // Single-quadrant arc mode — resets to the power-on default.
-        // Parsed and accepted; single-quadrant constraint is not yet enforced in arc math.
+        // Single-quadrant arc mode (§4.7.2).
         return Sequence(
             String("G74*"),
             new Action() {
                 @Override
                 public boolean run(Context context) {
-                    // TODO: enforce single-quadrant arc constraint
+                    GerberContext ctx = currentParsingContext.get();
+                    if (ctx != null) {
+                        ctx.setQuadrantMode(QuadrantMode.SINGLE);
+                    }
                     return true;
                 }
             }
@@ -1015,6 +1034,7 @@ public class GerberParser extends BaseParser<Object> {
                         G01(),
                         G02(),
                         G03(),
+                        G74(),
                         G75(),
                         LP(),
                         LM(),

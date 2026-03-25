@@ -4,8 +4,10 @@ import java.awt.*;
 import java.awt.geom.*;
 import com.varnernet.gerb4j.Aperture;
 import com.varnernet.gerb4j.ApertureTransform;
+import com.varnernet.gerb4j.ArcGeometry;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
+import com.varnernet.gerb4j.QuadrantMode;
 
 /**
  * Graphics2D implementation of GerberOutputTarget.
@@ -315,41 +317,15 @@ public class Graphics2DTarget implements GerberOutputTarget {
     
     @Override
     public void drawArc(Point2D startPoint, Point2D endPoint, Point2D centerOffset,
-                       Aperture aperture, Polarity polarity, boolean clockwise) {
+                       Aperture aperture, Polarity polarity, boolean clockwise,
+                       QuadrantMode quadrantMode) {
         AffineTransform originalTransform = g2d.getTransform();
         g2d.setTransform(currentTransform);
         
         setColor(g2d, polarity);
         
-        // Arc centre = startPoint + centerOffset (offset is relative to start)
-        Point2D arcCenter = new Point2D.Double(
-            startPoint.getX() + centerOffset.getX(),
-            startPoint.getY() + centerOffset.getY()
-        );
-        
-        // Radius from startPoint to centre
-        double radius = startPoint.distance(arcCenter);
-        
-        // ── Angles in Gerber space (Y-up, CCW positive) ──────────────────────
-        // atan2 gives the correct mathematical angle in a Y-up coordinate system.
-        double startAngle_gerber = Math.atan2(startPoint.getY() - arcCenter.getY(),
-                                              startPoint.getX() - arcCenter.getX());
-        double endAngle_gerber   = Math.atan2(endPoint.getY()   - arcCenter.getY(),
-                                              endPoint.getX()   - arcCenter.getX());
-        
-        // Compute the signed angular extent in Gerber Y-up space
-        double gerberExtent;
-        if (clockwise) {
-            // G02: CW → decreasing angle → negative extent
-            gerberExtent = endAngle_gerber - startAngle_gerber;
-            if (gerberExtent >= 0) gerberExtent -= 2 * Math.PI;
-            if (gerberExtent == 0)  gerberExtent = -2 * Math.PI;  // full-circle CW
-        } else {
-            // G03: CCW → increasing angle → positive extent
-            gerberExtent = endAngle_gerber - startAngle_gerber;
-            if (gerberExtent <= 0) gerberExtent += 2 * Math.PI;
-            if (gerberExtent == 0)  gerberExtent = 2 * Math.PI;   // full-circle CCW
-        }
+        // Delegate all arc math to ArcGeometry (handles both single- and multi-quadrant)
+        ArcGeometry arcGeom = new ArcGeometry(startPoint, endPoint, centerOffset, clockwise, quadrantMode);
         
         // ── Convert Gerber angles to Arc2D angles ─────────────────────────────
         // The Graphics2D context has a Y-flip transform applied (translate + scale Y by -1).
@@ -358,12 +334,12 @@ public class Graphics2DTarget implements GerberOutputTarget {
         // space is the OPPOSITE of direction θ in Gerber (Y-up) space.  Negating both the
         // start angle and the extent compensates for this, so that after the flip the arc
         // ends up at the correct visual positions with the correct rotation direction.
-        double arc2dStart  = -startAngle_gerber;
-        double arc2dExtent = -gerberExtent;
+        double arc2dStart  = -arcGeom.startAngle;
+        double arc2dExtent = -arcGeom.angularExtent;
         
-        double arcRadius  = radius * scale;
-        double arcCenterX = arcCenter.getX() * scale;
-        double arcCenterY = arcCenter.getY() * scale;
+        double arcRadius  = arcGeom.radius * scale;
+        double arcCenterX = arcGeom.centerX * scale;
+        double arcCenterY = arcGeom.centerY * scale;
         
         Arc2D.Double arc = new Arc2D.Double(
             arcCenterX - arcRadius,

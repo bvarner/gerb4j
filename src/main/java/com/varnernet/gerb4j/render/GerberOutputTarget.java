@@ -4,6 +4,7 @@ import java.awt.geom.Point2D;
 import com.varnernet.gerb4j.Aperture;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
+import com.varnernet.gerb4j.QuadrantMode;
 
 /**
  * Abstract interface for rendering Gerber output.
@@ -49,9 +50,11 @@ public interface GerberOutputTarget {
      * @param aperture Aperture defining stroke width and shape
      * @param polarity DARK or CLEAR
      * @param clockwise true for G02 (clockwise), false for G03 (counterclockwise)
+     * @param quadrantMode G74 (SINGLE) or G75 (MULTI) quadrant mode
      */
     void drawArc(Point2D startPoint, Point2D endPoint, Point2D centerOffset, 
-                 Aperture aperture, Polarity polarity, boolean clockwise);
+                 Aperture aperture, Polarity polarity, boolean clockwise,
+                 QuadrantMode quadrantMode);
     
     /**
      * Draw a filled region

@@ -4,6 +4,7 @@ import java.awt.geom.Point2D;
 import com.varnernet.gerb4j.ApertureTransform;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
+import com.varnernet.gerb4j.QuadrantMode;
 
 /**
  * Represents a single drawing operation (D01, D02, D03).
@@ -30,12 +31,14 @@ public final class DrawingOperation implements GerberOperation {
     private final ApertureTransform transform;
     /** For arc DRAW operations: {@code true} = G02 (clockwise), {@code false} = G03. */
     private final boolean clockwise;
+    /** For arc DRAW operations: quadrant mode active at parse time (G74 vs G75). */
+    private final QuadrantMode quadrantMode;
 
     // ── Constructors ──────────────────────────────────────────────────────────
 
     /** Convenience constructor for simple operations without graphics state. */
     public DrawingOperation(Type type, String apertureId, Point2D point) {
-        this(type, apertureId, point, null, ApertureTransform.IDENTITY, null, false);
+        this(type, apertureId, point, null, ApertureTransform.IDENTITY, null, false, QuadrantMode.MULTI);
     }
 
     /**
@@ -56,19 +59,20 @@ public final class DrawingOperation implements GerberOperation {
                             Point2D interpolationPoint) {
         this(type, apertureId, point, polarity,
              new ApertureTransform(mirroring, rotation, scaling),
-             interpolationPoint, false);
+             interpolationPoint, false, QuadrantMode.MULTI);
     }
 
     /**
-     * Full constructor used during parsing (with explicit clockwise flag).
+     * Full constructor used during parsing (with explicit clockwise flag and quadrant mode).
      */
     public DrawingOperation(Type type, String apertureId, Point2D point,
                             Polarity polarity, Mirror mirroring,
                             Double rotation, Double scaling,
-                            Point2D interpolationPoint, boolean clockwise) {
+                            Point2D interpolationPoint, boolean clockwise,
+                            QuadrantMode quadrantMode) {
         this(type, apertureId, point, polarity,
              new ApertureTransform(mirroring, rotation, scaling),
-             interpolationPoint, clockwise);
+             interpolationPoint, clockwise, quadrantMode);
     }
 
     /**
@@ -76,7 +80,8 @@ public final class DrawingOperation implements GerberOperation {
      */
     public DrawingOperation(Type type, String apertureId, Point2D point,
                             Polarity polarity, ApertureTransform transform,
-                            Point2D interpolationPoint, boolean clockwise) {
+                            Point2D interpolationPoint, boolean clockwise,
+                            QuadrantMode quadrantMode) {
         this.type               = type;
         this.apertureId         = apertureId;
         this.point              = point != null
@@ -85,6 +90,7 @@ public final class DrawingOperation implements GerberOperation {
         this.transform          = transform != null ? transform : ApertureTransform.IDENTITY;
         this.interpolationPoint = interpolationPoint;
         this.clockwise          = clockwise;
+        this.quadrantMode       = quadrantMode != null ? quadrantMode : QuadrantMode.MULTI;
     }
 
     // ── Accessors ─────────────────────────────────────────────────────────────
@@ -112,4 +118,7 @@ public final class DrawingOperation implements GerberOperation {
 
     /** For arc DRAW operations: {@code true} = G02 clockwise, {@code false} = G03. */
     public boolean isClockwise() { return clockwise; }
+
+    /** For arc DRAW operations: the quadrant mode in effect at parse time. */
+    public QuadrantMode getQuadrantMode() { return quadrantMode; }
 }

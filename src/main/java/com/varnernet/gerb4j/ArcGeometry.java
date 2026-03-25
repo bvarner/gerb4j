@@ -51,28 +51,123 @@ public final class ArcGeometry {
      */
     public ArcGeometry(Point2D startPoint, Point2D endPoint,
                        Point2D centerOffset, boolean clockwise) {
+        this(startPoint, endPoint, centerOffset, clockwise, QuadrantMode.MULTI);
+    }
+
+    /**
+     * Compute arc geometry from the raw Gerber parameters, respecting
+     * single- vs multi-quadrant mode.
+     *
+     * <p>In <b>multi-quadrant mode</b> (G75) the I/J offset is a signed vector
+     * from the start point to the arc centre.  Arcs may span 0–360°.</p>
+     *
+     * <p>In <b>single-quadrant mode</b> (G74) the absolute values of I and J
+     * give the offset magnitude, and their signs encode which quadrant the arc
+     * centre lies in relative to the start point.  The arc must not exceed 90°.
+     * The correct centre is determined by trying all four sign combinations of
+     * (|I|, |J|) and choosing the one that produces a valid arc (radius matches
+     * at both endpoints, extent ≤ 90°, and correct CW/CCW direction).</p>
+     *
+     * @param startPoint    Arc start in Gerber coordinates.
+     * @param endPoint      Arc end in Gerber coordinates.
+     * @param centerOffset  Relative offset from startPoint to the arc centre.
+     * @param clockwise     {@code true} for G02, {@code false} for G03.
+     * @param quadrantMode  {@link QuadrantMode#SINGLE} for G74,
+     *                      {@link QuadrantMode#MULTI} for G75.
+     */
+    public ArcGeometry(Point2D startPoint, Point2D endPoint,
+                       Point2D centerOffset, boolean clockwise,
+                       QuadrantMode quadrantMode) {
         this.clockwise = clockwise;
 
-        this.centerX = startPoint.getX() + centerOffset.getX();
-        this.centerY = startPoint.getY() + centerOffset.getY();
-        this.radius  = startPoint.distance(centerX, centerY);
+        if (quadrantMode == QuadrantMode.SINGLE) {
+            // ── Single-quadrant mode (G74) ──────────────────────────────────
+            // I/J magnitudes are unsigned; try all four sign permutations to
+            // find the centre that produces a valid ≤ 90° arc.
+            double absI = Math.abs(centerOffset.getX());
+            double absJ = Math.abs(centerOffset.getY());
+            int[][] signs = { {1,1}, {1,-1}, {-1,1}, {-1,-1} };
 
-        this.startAngle = Math.atan2(startPoint.getY() - centerY,
-                                     startPoint.getX() - centerX);
-        this.endAngle   = Math.atan2(endPoint.getY()   - centerY,
-                                     endPoint.getX()   - centerX);
+            double bestCx   = startPoint.getX() + absI;
+            double bestCy   = startPoint.getY() + absJ;
+            double bestR    = startPoint.distance(bestCx, bestCy);
+            double bestSA   = 0, bestEA = 0, bestExt = Double.MAX_VALUE;
+            boolean found   = false;
 
-        double extent = endAngle - startAngle;
-        if (clockwise) {
-            // G02: CW → decreasing angle → negative extent
-            if (extent >= 0) extent -= 2 * Math.PI;
-            if (extent == 0) extent  = -2 * Math.PI; // full-circle CW
+            for (int[] s : signs) {
+                double cx = startPoint.getX() + s[0] * absI;
+                double cy = startPoint.getY() + s[1] * absJ;
+                double rStart = startPoint.distance(cx, cy);
+                double rEnd   = endPoint.distance(cx, cy);
+
+                // Radii must match within tolerance
+                if (rStart < 1e-9) continue;
+                if (Math.abs(rStart - rEnd) / rStart > 0.05) continue;
+
+                double sa = Math.atan2(startPoint.getY() - cy, startPoint.getX() - cx);
+                double ea = Math.atan2(endPoint.getY()   - cy, endPoint.getX()   - cx);
+
+                double ext = ea - sa;
+                if (clockwise) {
+                    if (ext > 0) ext -= 2 * Math.PI;
+                    if (ext == 0) ext = -2 * Math.PI;
+                } else {
+                    if (ext < 0) ext += 2 * Math.PI;
+                    if (ext == 0) ext = 2 * Math.PI;
+                }
+
+                // Must be ≤ 90° (π/2) with a small tolerance
+                double absExt = Math.abs(ext);
+                if (absExt <= Math.PI / 2 + 1e-6 && absExt < Math.abs(bestExt)) {
+                    bestCx  = cx;
+                    bestCy  = cy;
+                    bestR   = rStart;
+                    bestSA  = sa;
+                    bestEA  = ea;
+                    bestExt = ext;
+                    found   = true;
+                }
+            }
+
+            this.centerX      = bestCx;
+            this.centerY      = bestCy;
+            this.radius       = bestR;
+            this.startAngle   = found ? bestSA : Math.atan2(startPoint.getY() - bestCy, startPoint.getX() - bestCx);
+            this.endAngle     = found ? bestEA : Math.atan2(endPoint.getY()   - bestCy, endPoint.getX()   - bestCx);
+            this.angularExtent = found ? bestExt : clampSingleQuadrant(this.endAngle - this.startAngle, clockwise);
         } else {
-            // G03: CCW → increasing angle → positive extent
-            if (extent <= 0) extent += 2 * Math.PI;
-            if (extent == 0) extent  =  2 * Math.PI; // full-circle CCW
+            // ── Multi-quadrant mode (G75, default) ──────────────────────────
+            this.centerX = startPoint.getX() + centerOffset.getX();
+            this.centerY = startPoint.getY() + centerOffset.getY();
+            this.radius  = startPoint.distance(centerX, centerY);
+
+            this.startAngle = Math.atan2(startPoint.getY() - centerY,
+                                         startPoint.getX() - centerX);
+            this.endAngle   = Math.atan2(endPoint.getY()   - centerY,
+                                         endPoint.getX()   - centerX);
+
+            double extent = endAngle - startAngle;
+            if (clockwise) {
+                if (extent >= 0) extent -= 2 * Math.PI;
+                if (extent == 0) extent  = -2 * Math.PI;
+            } else {
+                if (extent <= 0) extent += 2 * Math.PI;
+                if (extent == 0) extent  =  2 * Math.PI;
+            }
+            this.angularExtent = extent;
         }
-        this.angularExtent = extent;
+    }
+
+    /** Clamp extent to ≤ 90° for single-quadrant fallback. */
+    private static double clampSingleQuadrant(double extent, boolean clockwise) {
+        if (clockwise) {
+            if (extent > 0) extent -= 2 * Math.PI;
+            if (extent < -Math.PI / 2) extent = -Math.PI / 2;
+        } else {
+            if (extent < 0) extent += 2 * Math.PI;
+            if (extent > Math.PI / 2) extent = Math.PI / 2;
+        }
+        return extent;
     }
 
     /**

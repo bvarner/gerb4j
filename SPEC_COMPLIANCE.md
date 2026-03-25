@@ -72,11 +72,11 @@ G74 is parsed and accepted, but the arc math always uses multi-quadrant mode
 (G75).  In single-quadrant mode, arcs may not exceed 90° and the I/J signs
 carry quadrant information.  Older files (pre-X2) rely on this.
 
-- [ ] Track the current quadrant mode in `GerberContext` (G74 vs G75).
-- [ ] In `addArcToRegion()` and the render pipeline, when G74 is active:
+- [✅] Track the current quadrant mode in `GerberContext` (G74 vs G75).
+- [✅] In `addArcToRegion()` and the render pipeline, when G74 is active:
       - Clamp arc extent to ≤ 90°.
       - Use I/J sign to select the correct quadrant.
-- [ ] Add test cases with single-quadrant arcs.
+- [✅] Add test cases with single-quadrant arcs.
 
 ### 2.2 Attributes (TF, TA, TO, TD) parsed but not stored
 **Spec:** §5 — Attributes

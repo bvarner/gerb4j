@@ -89,6 +89,9 @@ public class GerberContext {
     /** Interpolation mode tracking (for G01/G02/G03). */
     private InterpolationMode interpolationMode;
 
+    /** Quadrant mode tracking (G74 = single, G75 = multi). */
+    private QuadrantMode quadrantMode;
+
     // ── Constructor ───────────────────────────────────────────────────────────
 
     /**
@@ -113,6 +116,7 @@ public class GerberContext {
         this.operationScopeStack = new ArrayDeque<>();
         this.inRegion            = false;
         this.interpolationMode   = InterpolationMode.LINEAR;
+        this.quadrantMode        = QuadrantMode.MULTI;
     }
 
     // ── Scope helpers ─────────────────────────────────────────────────────────
@@ -189,6 +193,14 @@ public class GerberContext {
     }
 
     public InterpolationMode getInterpolationMode() { return interpolationMode; }
+
+    // ── Quadrant mode ─────────────────────────────────────────────────────────
+
+    public void setQuadrantMode(final QuadrantMode mode) {
+        this.quadrantMode = mode;
+    }
+
+    public QuadrantMode getQuadrantMode() { return quadrantMode; }
 
     // ── Dictionaries ──────────────────────────────────────────────────────────
 
@@ -299,10 +311,11 @@ public class GerberContext {
      * Delegates arc math to {@link ArcGeometry}.
      */
     public void addArcToRegion(Point2D startPoint, Point2D endPoint,
-                                Point2D centerOffset, boolean clockwise) {
+                                Point2D centerOffset, boolean clockwise,
+                                QuadrantMode quadrantMode) {
         if (currentRegion == null) return;
 
-        ArcGeometry arc = new ArcGeometry(startPoint, endPoint, centerOffset, clockwise);
+        ArcGeometry arc = new ArcGeometry(startPoint, endPoint, centerOffset, clockwise, quadrantMode);
         int segments    = arc.approximationSegments();
         double step     = arc.angularExtent / segments;
 
@@ -398,7 +411,7 @@ public class GerberContext {
                     Point2D transformedInterp = new Point2D.Double();
                     blockTransform.deltaTransform(op.getInterpolationPoint(), transformedInterp);
                     ArcGeometry arc = new ArcGeometry(penPos, new Point2D.Double(x, y),
-                                                      transformedInterp, op.isClockwise());
+                                                      transformedInterp, op.isClockwise(), op.getQuadrantMode());
                     arc.expandBounds(strokeRadius, extents);
                 } else if (op.getType() == DrawingOperation.Type.DRAW) {
                     expandPointExtent(x, y, strokeRadius, extents);
@@ -539,7 +552,7 @@ public class GerberContext {
                         target.drawArc(
                             new Point2D.Double(renderCurrentPt.getX(), renderCurrentPt.getY()),
                             point, op.getInterpolationPoint(), aperture,
-                            op.getPolarity(), op.isClockwise());
+                            op.getPolarity(), op.isClockwise(), op.getQuadrantMode());
                         renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
                     } else {
                         if (currentPath.getCurrentPoint() == null) {
@@ -611,7 +624,7 @@ public class GerberContext {
                         new Point2D.Double(transformed.getX() + baseDx,
                                            transformed.getY() + baseDy),
                         op.getPolarity(), op.getApertureTransform(),
-                        transformedInterp, clockwise));
+                        transformedInterp, clockwise, op.getQuadrantMode()));
                 }
             } else if (obj instanceof RegionPath) {
                 RegionPath rp = (RegionPath) obj;

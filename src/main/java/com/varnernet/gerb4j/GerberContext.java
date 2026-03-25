@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Stack;
+import java.util.logging.Logger;
 import com.varnernet.gerb4j.render.BlockOperation;
 import com.varnernet.gerb4j.render.DrawingOperation;
 import com.varnernet.gerb4j.render.GerberOperation;
@@ -34,6 +35,8 @@ import com.varnernet.gerb4j.render.RegionPath;
  * </ul>
  */
 public class GerberContext {
+
+    private static final Logger LOG = Logger.getLogger(GerberContext.class.getName());
 
     // ── Parse-time mutable state ──────────────────────────────────────────────
 
@@ -166,6 +169,22 @@ public class GerberContext {
     }
 
     public FormatSpecification getFormat() { return format; }
+
+    /**
+     * Returns the format specification, or throws if it hasn't been set.
+     *
+     * <p>Per the Gerber spec §4.1, {@code %FS…%} must appear before any
+     * coordinate command (D01/D02/D03).  This method provides a clear error
+     * when a malformed file omits it, instead of a raw NPE.</p>
+     */
+    public FormatSpecification requireFormat() {
+        if (format == null) {
+            throw new IllegalStateException(
+                    "Format specification (FS) has not been set. " +
+                    "The FS command must appear before any coordinate commands.");
+        }
+        return format;
+    }
 
     // ── Graphics state ────────────────────────────────────────────────────────
 
@@ -605,9 +624,15 @@ public class GerberContext {
             if (!(item instanceof DrawingOperation)) continue;
             DrawingOperation op = (DrawingOperation) item;
 
-            if (op.getApertureId() == null) continue;
+            if (op.getApertureId() == null) {
+                LOG.warning("Drawing operation with no aperture selected (Dnn not issued) — skipping.");
+                continue;
+            }
             Aperture aperture = getAperture(op.getApertureId());
-            if (aperture == null) continue;
+            if (aperture == null) {
+                LOG.warning("Aperture D" + op.getApertureId() + " referenced but never defined — skipping.");
+                continue;
+            }
 
             Point2D rawPoint = op.getPoint();
             if (rawPoint == null) continue;

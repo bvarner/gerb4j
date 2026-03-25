@@ -183,8 +183,8 @@ public class GerberParser extends BaseParser<Object> {
                         
                         // Resolve destination coordinates
                         if (xDest.get() != null || yDest.get() != null) {
-                            x = xDest.get() != null ? ctx.getFormat().getX(xDest.get()) : x;
-                            y = yDest.get() != null ? ctx.getFormat().getY(yDest.get()) : y;
+                            x = xDest.get() != null ? ctx.requireFormat().getX(xDest.get()) : x;
+                            y = yDest.get() != null ? ctx.requireFormat().getY(yDest.get()) : y;
                             ctx.setCurrentPoint(x, y);
                         }
                         
@@ -193,8 +193,8 @@ public class GerberParser extends BaseParser<Object> {
                         // Extract arc centre offset if specified (I/J for G02/G03)
                         Point2D interpolationPoint = null;
                         if (xOffset.get() != null || yOffset.get() != null) {
-                            double ix = xOffset.get() != null ? ctx.getFormat().getX(xOffset.get()) : 0.0;
-                            double iy = yOffset.get() != null ? ctx.getFormat().getY(yOffset.get()) : 0.0;
+                            double ix = xOffset.get() != null ? ctx.requireFormat().getX(xOffset.get()) : 0.0;
+                            double iy = yOffset.get() != null ? ctx.requireFormat().getY(yOffset.get()) : 0.0;
                             interpolationPoint = new Point2D.Double(ix, iy);
                         }
                         
@@ -253,8 +253,8 @@ public class GerberParser extends BaseParser<Object> {
 
                         // Update current point if coordinates specified
                         if (xDest.get() != null || yDest.get() != null) {
-                            x = xDest.get() != null ? ctx.getFormat().getX(xDest.get()) : x;
-                            y = yDest.get() != null ? ctx.getFormat().getY(yDest.get()) : y;
+                            x = xDest.get() != null ? ctx.requireFormat().getX(xDest.get()) : x;
+                            y = yDest.get() != null ? ctx.requireFormat().getY(yDest.get()) : y;
                             ctx.setCurrentPoint(x, y);
                         }
                         
@@ -301,8 +301,8 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(Context context) {
                         GerberContext ctx = gerber.get();
                         // Use current point if coordinates not specified
-                        double x = xDest.get() != null ? ctx.getFormat().getX(xDest.get()) : (ctx.getCurrentPoint() != null ? ctx.getCurrentPoint().getX() : 0.0);
-                        double y = yDest.get() != null ? ctx.getFormat().getY(yDest.get()) : (ctx.getCurrentPoint() != null ? ctx.getCurrentPoint().getY() : 0.0);
+                        double x = xDest.get() != null ? ctx.requireFormat().getX(xDest.get()) : (ctx.getCurrentPoint() != null ? ctx.getCurrentPoint().getX() : 0.0);
+                        double y = yDest.get() != null ? ctx.requireFormat().getY(yDest.get()) : (ctx.getCurrentPoint() != null ? ctx.getCurrentPoint().getY() : 0.0);
                         
                         // Update flash position if coordinates specified
                         if (xDest.get() != null || yDest.get() != null) {

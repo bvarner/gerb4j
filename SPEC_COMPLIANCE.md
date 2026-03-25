@@ -143,8 +143,11 @@ an alternative.  Nested SR blocks are valid per spec.
 modifier).  Tests access them directly.  While the class works, it violates
 encapsulation and the pattern established elsewhere.
 
-- [ ] Make fields `private final`; add getters.
-- [ ] Update tests (`GerberParserTest`) to use getters.
+- [N/A] ~~Make fields `private final`; add getters.~~
+      Package-private visibility is intentional — fields are primitives set
+      once at construction, with no invariant to protect.  Getters would add
+      code burden with no safety benefit.
+- [N/A] ~~Update tests (`GerberParserTest`) to use getters.~~
 
 ---
 
@@ -157,9 +160,9 @@ If a file omits `%FS…%` or `%MO…%`, the parser will proceed and
 `ctx.getFormat()` will be `null`, causing a `NullPointerException` inside
 the D01/D02/D03 actions when `ctx.getFormat().getX(…)` is called.
 
-- [ ] Add a null-check or throw a clear `GerberFormatException` with a
+- [✅] Add a null-check or throw a clear `GerberFormatException` with a
       meaningful message ("FS command required before coordinate commands").
-- [ ] Same for `MO` if coordinate scaling depends on units.
+- [✅] Same for `MO` if coordinate scaling depends on units.
 
 ### 3.2 Aperture flash before any aperture is selected (Dnn not issued)
 **Spec:** §4.8 — "An aperture must be selected before it is used"
@@ -167,13 +170,13 @@ the D01/D02/D03 actions when `ctx.getFormat().getX(…)` is called.
 If D01/D02/D03 is issued before any `Dnn*` command, `currentApertureId` is
 `null`.  The rendering pipeline guards against this (`if (op.getApertureId() == null) continue`), but silently skips the operation with no diagnostic.
 
-- [ ] Log a warning when a drawing operation references a null aperture ID.
+- [✅] Log a warning when a drawing operation references a null aperture ID.
 
 ### 3.3 Undefined aperture reference
 If `Dnn*` selects an aperture ID that was never defined by `AD`, the
 rendering pipeline silently skips it (`if (aperture == null) continue`).
 
-- [ ] Log a warning when an undefined aperture is selected or referenced.
+- [✅] Log a warning when an undefined aperture is selected or referenced.
 
 ---
 

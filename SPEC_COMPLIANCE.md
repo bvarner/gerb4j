@@ -31,9 +31,9 @@ short side: `arcw = arch = min(scaledWidth, scaledHeight)`.
 The current code passes `min(scaledWidth, scaledHeight) / 2.0`, producing
 corners that are only quarter-circles — noticeably less rounded than spec.
 
-- [ ] Change `cornerRadius` calculation to `min(scaledWidth, scaledHeight)`
+- [✅] Change `cornerRadius` calculation to `min(scaledWidth, scaledHeight)`
       (drop the `/ 2.0`).
-- [ ] Add a visual regression test for an obround flash.
+- [✅] Add a visual regression test for an obround flash.
 
 ### 1.2 Macro primitive 20 (Vector Line) renders with round end caps
 **Severity: Bug — visually wrong**
@@ -44,9 +44,9 @@ stroked path with round caps.  The current implementation creates a
 `Path2D.Double` and passes it to `drawPath()` with a `CircleAperture`, which
 renders via `BasicStroke(CAP_ROUND)` — giving semicircular ends.
 
-- [ ] Re-implement as a filled rectangle outline (four rotated corner points)
+- [✅] Re-implement as a filled rectangle outline (four rotated corner points)
       rendered via `target.drawRegion()`, identical to `CenterLineMacroPrimitive`.
-- [ ] Remove the `CircleAperture` dependency from this class.
+- [✅] Remove the `CircleAperture` dependency from this class.
 
 ### 1.3 Thermal primitive (type 7) gap cutouts not rendered
 **Severity: Bug — incomplete rendering**
@@ -56,9 +56,9 @@ The outer and inner circles are drawn, but the four cross-shaped gap cutouts
 defined by `gapThickness` and `rotation` are missing.  This produces a solid
 annulus instead of a thermal relief.
 
-- [ ] Render four rectangular CLEAR cutouts rotated by the specified angle,
+- [✅] Render four rectangular CLEAR cutouts rotated by the specified angle,
       clipped to the annular ring.
-- [ ] Add a test with a known thermal-relief Gerber file.
+- [✅] Add a test with a known thermal-relief Gerber file.
 
 ---
 

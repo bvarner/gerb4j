@@ -226,6 +226,43 @@ public class Graphics2DTargetTest {
         // Center should be black
         assertTrue("Center should be black", isBlack(100, 100));
     }
+
+    /**
+     * Spec §4.4.2 — Obround aperture: the short-side ends are perfect semicircles.
+     * For width=60, height=20 centered at (100,100):
+     *   - Short side = 20, so each end cap is a semicircle of radius 10.
+     *   - Left cap center = (80,100), right cap center = (120,100).
+     *
+     * The pixel (77, 90) lies at distance sqrt((77-80)^2+(90-100)^2) ≈ 10.44 from
+     * the left cap centre — outside the semicircle — so it must be WHITE (clear).
+     *
+     * Bug: cornerRadius was min(w,h)/2 = 10 instead of min(w,h) = 20.
+     * With the buggy value the flat top-edge extends from x=75, making (77,90) BLACK.
+     *
+     * Also verified: (82,90) is inside the flat rectangular mid-section (x 80–120),
+     * so it must remain BLACK with both the buggy and fixed code.
+     */
+    @Test
+    public void testDrawObround_SemicircularEndCaps_SpecCompliance() {
+        // width=60, height=20  →  short side = 20  →  semicircle radius = 10
+        target.drawObround(new Point2D.Double(100, 100), 60, 20, 0.0, Polarity.DARK);
+        flushGraphics();
+
+        // (77,90): outside left semicircle cap — MUST be white (clear)
+        // Distance from left-cap-centre (80,100) = sqrt(9+100) ≈ 10.44 > 10 → outside
+        assertFalse(
+            "Pixel (77,90) should be WHITE: it is outside the left semicircular end cap. " +
+            "Bug: cornerRadius was min(w,h)/2 instead of min(w,h).",
+            isBlack(77, 90));
+
+        // (82,90): inside the flat rectangular middle section (x: 80–120, y: 90–110)
+        // should be BLACK regardless of the corner-radius fix
+        assertTrue("Pixel (82,90) should be BLACK: inside the rectangular mid-section",
+            isBlack(82, 90));
+
+        // Sanity: centre must be black
+        assertTrue("Centre (100,100) should be BLACK", isBlack(100, 100));
+    }
     
     // ===== Polygon Tests =====
     

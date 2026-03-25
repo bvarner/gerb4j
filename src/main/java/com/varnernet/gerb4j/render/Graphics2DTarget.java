@@ -198,7 +198,10 @@ public class Graphics2DTarget implements GerberOutputTarget {
         
         double scaledWidth = width * scale;
         double scaledHeight = height * scale;
-        double cornerRadius = Math.min(scaledWidth, scaledHeight) / 2.0;
+        // Spec §4.4.2: the short-side ends are perfect semicircles whose diameter equals
+        // the short side.  RoundRectangle2D arcw/arch parameters are the FULL width and
+        // height of the corner arc ellipse, so arcw = arch = min(w, h) gives diameter=short side.
+        double cornerRadius = Math.min(scaledWidth, scaledHeight);
         
         Shape obround = new RoundRectangle2D.Double(
             (center.getX() * scale) - scaledWidth / 2.0,

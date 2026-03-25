@@ -1,5 +1,6 @@
 package com.varnernet.gerb4j;
 
+import java.awt.BasicStroke;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.Collections;
@@ -74,6 +75,36 @@ public abstract class Aperture {
      */
     public double getStrokeWidth() {
         return 0.0;
+    }
+
+    /**
+     * Returns the {@link BasicStroke} cap style to use when this aperture
+     * is the pen for a D01 linear draw.
+     *
+     * <p>Circular and obround apertures produce round end caps; rectangle
+     * apertures produce flat (butt) end caps.  Subclasses override as needed.</p>
+     *
+     * @return one of {@link BasicStroke#CAP_ROUND}, {@link BasicStroke#CAP_BUTT},
+     *         or {@link BasicStroke#CAP_SQUARE}.
+     */
+    public int getCapStyle() {
+        return BasicStroke.CAP_ROUND;
+    }
+
+    /**
+     * Returns the {@link BasicStroke} join style to use when consecutive D01
+     * line segments share a vertex.
+     *
+     * <p>For circular/obround apertures the overlap of two round-capped
+     * segments produces a filled circle at the vertex, matching
+     * {@link BasicStroke#JOIN_ROUND}.  Rectangle apertures override this
+     * to {@link BasicStroke#JOIN_MITER}.</p>
+     *
+     * @return one of {@link BasicStroke#JOIN_ROUND}, {@link BasicStroke#JOIN_MITER},
+     *         or {@link BasicStroke#JOIN_BEVEL}.
+     */
+    public int getJoinStyle() {
+        return BasicStroke.JOIN_ROUND;
     }
 
     /**

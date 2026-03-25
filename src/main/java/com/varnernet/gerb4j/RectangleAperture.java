@@ -1,5 +1,6 @@
 package com.varnernet.gerb4j;
 
+import java.awt.BasicStroke;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import com.varnernet.gerb4j.render.GerberOutputTarget;
@@ -43,6 +44,18 @@ public class RectangleAperture extends Aperture {
     @Override
     public double getStrokeWidth() {
         return Math.min(xSize, ySize);
+    }
+
+    /** Rectangle apertures produce flat (butt) end caps. */
+    @Override
+    public int getCapStyle() {
+        return BasicStroke.CAP_BUTT;
+    }
+
+    /** Rectangle apertures use miter joins at shared vertices. */
+    @Override
+    public int getJoinStyle() {
+        return BasicStroke.JOIN_MITER;
     }
 
     @Override

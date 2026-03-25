@@ -123,9 +123,9 @@ the Gerber spec produces miter/bevel joins — `JOIN_ROUND` can over-fill at
 sharp corners.  This is cosmetically minor but technically non-compliant for
 certain board edge geometries.
 
-- [ ] Evaluate whether `JOIN_MITER` with a sensible limit or `JOIN_BEVEL`
+- [✅] Evaluate whether `JOIN_MITER` with a sensible limit or `JOIN_BEVEL`
       better matches the spec for multi-segment paths.
-- [ ] Add a visual test with acute-angle trace segments.
+- [✅] Add a visual test with acute-angle trace segments.
 
 ### 2.5 Step-and-Repeat (SR) not supported inside regions
 **Spec:** §4.10

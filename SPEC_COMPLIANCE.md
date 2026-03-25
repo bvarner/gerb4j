@@ -85,13 +85,13 @@ carry quadrant information.  Older files (pre-X2) rely on this.
 The parser correctly consumes all four attribute commands, but discards
 the values.  No attribute dictionary exists in `GerberContext`.
 
-- [ ] Add `fileAttributes`, `apertureAttributes`, and `objectAttributes`
+- [✅] Add `fileAttributes`, `apertureAttributes`, and `objectAttributes`
       maps to `GerberContext`.
-- [ ] Populate them from `TF`, `TA`, `TO` actions; clear via `TD`.
-- [ ] Attach snapshot of `apertureAttributes` to each aperture at AD time
+- [✅] Populate them from `TF`, `TA`, `TO` actions; clear via `TD`.
+- [✅] Attach snapshot of `apertureAttributes` to each aperture at AD time
       (per spec: "the AD command … attaches the aperture attributes at that
       moment in the attribute dictionary to it").
-- [ ] Expose attribute accessors for downstream consumers
+- [✅] Expose attribute accessors for downstream consumers
       (e.g. `getFileAttribute(".FileFunction")`).
 
 ### 2.3 Rectangle / Obround apertures used for D01 linear draws

@@ -92,6 +92,14 @@ public class GerberContext {
     /** Quadrant mode tracking (G74 = single, G75 = multi). */
     private QuadrantMode quadrantMode;
 
+    // ── Attribute dictionaries (§5) ───────────────────────────────────────────
+    /** File attributes set via %TF commands. */
+    private final Map<String, List<String>> fileAttributes;
+    /** Aperture attributes set via %TA commands (current dictionary; snapshots are attached to apertures at AD time). */
+    private final Map<String, List<String>> apertureAttributes;
+    /** Object attributes set via %TO commands. */
+    private final Map<String, List<String>> objectAttributes;
+
     // ── Constructor ───────────────────────────────────────────────────────────
 
     /**
@@ -117,6 +125,9 @@ public class GerberContext {
         this.inRegion            = false;
         this.interpolationMode   = InterpolationMode.LINEAR;
         this.quadrantMode        = QuadrantMode.MULTI;
+        this.fileAttributes      = new HashMap<>();
+        this.apertureAttributes  = new HashMap<>();
+        this.objectAttributes    = new HashMap<>();
     }
 
     // ── Scope helpers ─────────────────────────────────────────────────────────
@@ -201,6 +212,85 @@ public class GerberContext {
     }
 
     public QuadrantMode getQuadrantMode() { return quadrantMode; }
+
+    // ── Attribute dictionaries (§5) ───────────────────────────────────────────
+
+    /** Set a file attribute (%TF). */
+    public void setFileAttribute(String name, List<String> values) {
+        fileAttributes.put(name, values);
+    }
+
+    /** Get a specific file attribute, or null if not present. */
+    public List<String> getFileAttribute(String name) {
+        return fileAttributes.getOrDefault(name, null);
+    }
+
+    /** Get all file attributes (unmodifiable view). */
+    public Map<String, List<String>> getFileAttributes() {
+        return java.util.Collections.unmodifiableMap(fileAttributes);
+    }
+
+    /** Set an aperture attribute (%TA). */
+    public void setApertureAttribute(String name, List<String> values) {
+        apertureAttributes.put(name, values);
+    }
+
+    /** Get a specific aperture attribute, or null if not present. */
+    public List<String> getApertureAttribute(String name) {
+        return apertureAttributes.getOrDefault(name, null);
+    }
+
+    /** Get all aperture attributes (unmodifiable view). */
+    public Map<String, List<String>> getApertureAttributes() {
+        return java.util.Collections.unmodifiableMap(apertureAttributes);
+    }
+
+    /**
+     * Take a snapshot of the current aperture attributes.
+     * Returns a deep copy so that subsequent TA/TD commands don't affect it.
+     */
+    public Map<String, List<String>> snapshotApertureAttributes() {
+        Map<String, List<String>> snapshot = new HashMap<>();
+        for (Map.Entry<String, List<String>> e : apertureAttributes.entrySet()) {
+            snapshot.put(e.getKey(), new ArrayList<>(e.getValue()));
+        }
+        return snapshot;
+    }
+
+    /** Set an object attribute (%TO). */
+    public void setObjectAttribute(String name, List<String> values) {
+        objectAttributes.put(name, values);
+    }
+
+    /** Get a specific object attribute, or null if not present. */
+    public List<String> getObjectAttribute(String name) {
+        return objectAttributes.getOrDefault(name, null);
+    }
+
+    /** Get all object attributes (unmodifiable view). */
+    public Map<String, List<String>> getObjectAttributes() {
+        return java.util.Collections.unmodifiableMap(objectAttributes);
+    }
+
+    /**
+     * Delete a specific attribute by name from whichever dictionary it appears in.
+     * Used by %TD.Name*%.
+     */
+    public void deleteAttribute(String name) {
+        fileAttributes.remove(name);
+        apertureAttributes.remove(name);
+        objectAttributes.remove(name);
+    }
+
+    /**
+     * Delete all aperture and object attributes.
+     * Used by a bare %TD*% (no attribute name).
+     * Per spec §5.5, file attributes are NOT affected.
+     */
+    public void deleteAllApertureAndObjectAttributes() {
+        apertureAttributes.clear();
+        objectAttributes.clear();
+    }
 
     // ── Dictionaries ──────────────────────────────────────────────────────────
 

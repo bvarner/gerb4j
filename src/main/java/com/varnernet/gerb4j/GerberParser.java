@@ -580,7 +580,11 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(Context context) {
                         // ApertureIdentifier includes the "D" prefix, so strip it
                         String id = identifier.get().substring(1);
-                        gerber.get().addAperture(id, template.get());
+                        Aperture apt = template.get();
+                        // Per spec §5.3: "the AD command attaches the aperture
+                        // attributes at that moment in the attribute dictionary to it."
+                        apt.setAttributes(gerber.get().snapshotApertureAttributes());
+                        gerber.get().addAperture(id, apt);
                         return true;
                     }
                 },
@@ -1050,33 +1054,102 @@ public class GerberParser extends BaseParser<Object> {
     }
 
     Rule TF() {
-        return Sequence(String("%TF"), FileAttributeName(),
-                ZeroOrMore(String(","), AField()),
-                String("*%"));
+        Var<String> name = new Var<>();
+        Var<List<String>> values = new Var<>(new ArrayList<>());
+        return Sequence(
+                String("%TF"),
+                Sequence(FileAttributeName(), name.set(match())),
+                ZeroOrMore(String(","), CaptureAField(values)),
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.setFileAttribute(name.get(), new ArrayList<>(values.get()));
+                        }
+                        return true;
+                    }
+                }
+        );
     }
 
     Rule TA() {
-        return Sequence(String("%TA"), ApertureAttributeName(),
-                ZeroOrMore(String(","), AField()),
-                String("*%"));
+        Var<String> name = new Var<>();
+        Var<List<String>> values = new Var<>(new ArrayList<>());
+        return Sequence(
+                String("%TA"),
+                Sequence(ApertureAttributeName(), name.set(match())),
+                ZeroOrMore(String(","), CaptureAField(values)),
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.setApertureAttribute(name.get(), new ArrayList<>(values.get()));
+                        }
+                        return true;
+                    }
+                }
+        );
     }
 
     Rule TO() {
-        return Sequence(String("%TO"), ObjectAttributeName(),
-                ZeroOrMore(String(","), AField()),
-                String("*%"));
+        Var<String> name = new Var<>();
+        Var<List<String>> values = new Var<>(new ArrayList<>());
+        return Sequence(
+                String("%TO"),
+                Sequence(ObjectAttributeName(), name.set(match())),
+                ZeroOrMore(String(","), CaptureAField(values)),
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.setObjectAttribute(name.get(), new ArrayList<>(values.get()));
+                        }
+                        return true;
+                    }
+                }
+        );
     }
 
     Rule TD() {
-        return Sequence(String("%TD"),
-                Optional(FirstOf(
-                        FileAttributeName(),
-                        ApertureAttributeName(),
-                        ObjectAttributeName(),
-                        UserName()
+        Var<String> name = new Var<>();
+        return Sequence(
+                String("%TD"),
+                Optional(Sequence(
+                        FirstOf(FileAttributeName(), ApertureAttributeName(),
+                                ObjectAttributeName(), UserName()),
+                        name.set(match())
                 )),
-                String("*%")
+                String("*%"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            if (name.get() != null) {
+                                ctx.deleteAttribute(name.get());
+                            } else {
+                                ctx.deleteAllApertureAndObjectAttributes();
+                            }
+                        }
+                        return true;
+                    }
+                }
         );
+    }
+
+    /**
+     * Helper rule: captures the text matched by {@link #AField()} and appends
+     * it to the supplied list variable.
+     */
+    Rule CaptureAField(Var<List<String>> values) {
+        Var<String> val = new Var<>();
+        return Sequence(AField(), val.set(match()), values.get().add(val.get()));
     }
 
     Rule FileAttributeName() {

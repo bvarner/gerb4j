@@ -2,6 +2,10 @@ package com.varnernet.gerb4j;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import com.varnernet.gerb4j.render.GerberOutputTarget;
 
 /**
@@ -20,6 +24,8 @@ import com.varnernet.gerb4j.render.GerberOutputTarget;
  */
 public abstract class Aperture {
     private final String id;
+    /** Aperture attributes captured at AD time (snapshot of the aperture attribute dictionary). */
+    private Map<String, List<String>> attributes = Collections.emptyMap();
 
     protected Aperture(final String id) {
         this.id = id;
@@ -27,6 +33,29 @@ public abstract class Aperture {
 
     public String getId() {
         return id;
+    }
+
+    /**
+     * Attach a snapshot of the aperture attribute dictionary to this aperture.
+     * Per Gerber spec §5.3, "the AD command attaches the aperture attributes at
+     * that moment in the attribute dictionary to it."
+     *
+     * @param attrs an immutable snapshot — should not be modified after attachment.
+     */
+    public void setAttributes(Map<String, List<String>> attrs) {
+        this.attributes = attrs != null ? attrs : Collections.emptyMap();
+    }
+
+    /** Returns the full attribute map (unmodifiable). */
+    public Map<String, List<String>> getAttributes() {
+        return Collections.unmodifiableMap(attributes);
+    }
+
+    /**
+     * Returns the values for a single attribute name, or {@code null} if not present.
+     */
+    public List<String> getAttribute(String name) {
+        return attributes.getOrDefault(name, null);
     }
 
     /**

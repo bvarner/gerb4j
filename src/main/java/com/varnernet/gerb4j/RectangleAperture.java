@@ -34,6 +34,17 @@ public class RectangleAperture extends Aperture {
         return new Rectangle2D.Double(-xSize / 2.0, -ySize / 2.0, xSize, ySize);
     }
 
+    /**
+     * Stroke width for D01 linear draws.
+     * Per spec §4.8.4, a rectangle aperture sweeps its full cross-section
+     * along the path.  We approximate this using min(xSize, ySize) as
+     * the stroke width.
+     */
+    @Override
+    public double getStrokeWidth() {
+        return Math.min(xSize, ySize);
+    }
+
     @Override
     public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
         target.drawRectangle(flashPoint, xSize, ySize, 0.0, polarity);

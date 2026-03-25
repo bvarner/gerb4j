@@ -105,10 +105,10 @@ Currently only `CircleAperture` overrides `getStrokeWidth()`.  Rectangle and
 obround apertures fall through to the base-class default of `0.0` (hairline),
 and `drawPath()` always uses `CAP_ROUND`.
 
-- [ ] Have `RectangleAperture` override `getStrokeWidth()` (use `min(xSize, ySize)`
+- [✅] Have `RectangleAperture` override `getStrokeWidth()` (use `min(xSize, ySize)`
       or `max(xSize, ySize)` depending on axis, or pass the full aperture to the
       stroke builder).
-- [ ] Modify `Graphics2DTarget.drawPath()` to inspect the aperture type and
+- [✅] Modify `Graphics2DTarget.drawPath()` to inspect the aperture type and
       choose `CAP_SQUARE` / `CAP_BUTT` or custom `Shape`-based stroke when
       the aperture is not circular.
 - [ ] Alternatively, flatten each D01 segment into a filled region whose

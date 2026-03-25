@@ -34,6 +34,16 @@ public class ObroundAperture extends Aperture {
         return new Rectangle2D.Double(-xSize / 2.0, -ySize / 2.0, xSize, ySize);
     }
 
+    /**
+     * Stroke width for D01 linear draws.
+     * An obround (stadium) cross-section has semicircular ends whose diameter
+     * equals the short axis: min(xSize, ySize).
+     */
+    @Override
+    public double getStrokeWidth() {
+        return Math.min(xSize, ySize);
+    }
+
     @Override
     public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
         target.drawObround(flashPoint, xSize, ySize, 0.0, polarity);

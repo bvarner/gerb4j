@@ -8,6 +8,7 @@ import com.varnernet.gerb4j.ArcGeometry;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.QuadrantMode;
+import com.varnernet.gerb4j.RectangleAperture;
 
 /**
  * Graphics2D implementation of GerberOutputTarget.
@@ -250,9 +251,16 @@ public class Graphics2DTarget implements GerberOutputTarget {
         setColor(g2d, polarity);
         
         float strokeWidth = (float) (aperture.getStrokeWidth() * scale);
+
+        // Rectangle apertures use butt caps (square ends); circle and obround
+        // use round caps per the Gerber specification §4.8.4.
+        int capStyle = (aperture instanceof RectangleAperture)
+                ? BasicStroke.CAP_BUTT
+                : BasicStroke.CAP_ROUND;
+
         g2d.setStroke(new BasicStroke(
             strokeWidth > 0 ? strokeWidth : 1.0f,
-            BasicStroke.CAP_ROUND,
+            capStyle,
             BasicStroke.JOIN_ROUND
         ));
         

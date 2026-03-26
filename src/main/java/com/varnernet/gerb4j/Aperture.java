@@ -1,6 +1,7 @@
 package com.varnernet.gerb4j;
 
 import java.awt.BasicStroke;
+import java.awt.Shape;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.Collections;
@@ -89,6 +90,24 @@ public abstract class Aperture {
      */
     public int getCapStyle() {
         return BasicStroke.CAP_ROUND;
+    }
+
+    /**
+     * Returns the aperture's cross-section outline as a {@link Shape} in local
+     * coordinates (centred at the origin).  Used for swept-region rendering of
+     * D01 draws where the exact Minkowski sum of the aperture and the path
+     * segment is computed and filled, rather than approximated with a
+     * {@link BasicStroke}.
+     *
+     * <p>Returns {@code null} (the default) when {@link BasicStroke} rendering
+     * is sufficient — e.g. for {@link CircleAperture} where
+     * {@code CAP_ROUND} already produces the correct swept shape.</p>
+     *
+     * @return a convex {@link Shape} representing the aperture cross-section,
+     *         or {@code null} to fall back to stroke-based rendering.
+     */
+    public Shape getApertureShape() {
+        return null;
     }
 
     /**

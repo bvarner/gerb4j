@@ -2,6 +2,9 @@ package com.varnernet.gerb4j.render;
 
 import java.awt.*;
 import java.awt.geom.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import com.varnernet.gerb4j.Aperture;
 import com.varnernet.gerb4j.ApertureTransform;
 import com.varnernet.gerb4j.ArcGeometry;
@@ -244,6 +247,25 @@ public class Graphics2DTarget implements GerberOutputTarget {
     
     @Override
     public void drawPath(Path2D.Double path, Aperture aperture, Polarity polarity) {
+        Shape apertureShape = aperture.getApertureShape();
+
+        if (apertureShape != null) {
+            // Swept-region approach: the exact Minkowski sum of the aperture
+            // cross-section with each line segment is computed and filled.
+            // This is the fully correct solution per Gerber spec §4.8.4.
+            drawPathSweptRegion(path, apertureShape, polarity);
+        } else {
+            // BasicStroke approach — correct for circle apertures where the
+            // swept cross-section is simply a thick round-capped stroke.
+            drawPathStroked(path, aperture, polarity);
+        }
+    }
+
+    /**
+     * Stroke-based path rendering (used for circle apertures where
+     * BasicStroke with CAP_ROUND already produces the correct result).
+     */
+    private void drawPathStroked(Path2D.Double path, Aperture aperture, Polarity polarity) {
         AffineTransform originalTransform = g2d.getTransform();
         g2d.setTransform(currentTransform);
         
@@ -266,7 +288,145 @@ public class Graphics2DTarget implements GerberOutputTarget {
         
         g2d.setTransform(originalTransform);
     }
-    
+
+    /**
+     * Swept-region path rendering for non-circular apertures.
+     *
+     * <p>For each line segment in the path, computes the Minkowski sum of the
+     * aperture cross-section with the segment.  Since both the aperture (a
+     * convex shape) and a line segment are convex, their Minkowski sum is
+     * the convex hull of the aperture vertices translated to both endpoints
+     * of the segment.</p>
+     *
+     * <p>Each segment's swept region is filled individually.  Because adjacent
+     * segments share an endpoint, the aperture stamp at the shared vertex is
+     * included in both hulls, ensuring correct coverage at joins.</p>
+     */
+    private void drawPathSweptRegion(Path2D.Double path, Shape apertureShape, Polarity polarity) {
+        AffineTransform originalTransform = g2d.getTransform();
+        g2d.setTransform(currentTransform);
+        setColor(g2d, polarity);
+
+        // Extract boundary vertices of the aperture shape (in Gerber units).
+        // The flatness parameter controls curve discretisation for obrounds.
+        List<double[]> apertureVertices = getShapeVertices(apertureShape, 0.01);
+
+        // Iterate over path segments
+        PathIterator pathIter = path.getPathIterator(null);
+        double[] coords = new double[6];
+        double lastX = 0, lastY = 0;
+
+        while (!pathIter.isDone()) {
+            int type = pathIter.currentSegment(coords);
+            if (type == PathIterator.SEG_MOVETO) {
+                lastX = coords[0];
+                lastY = coords[1];
+            } else if (type == PathIterator.SEG_LINETO) {
+                double x = coords[0], y = coords[1];
+                fillSweptSegment(apertureVertices, lastX, lastY, x, y);
+                lastX = x;
+                lastY = y;
+            }
+            pathIter.next();
+        }
+
+        g2d.setTransform(originalTransform);
+    }
+
+    /**
+     * Fills the Minkowski sum of the aperture vertices with the line segment
+     * from (x1,y1) to (x2,y2).  The result is the convex hull of the
+     * aperture translated to both endpoints, scaled to pixel coordinates.
+     */
+    private void fillSweptSegment(List<double[]> apertureVertices,
+                                   double x1, double y1, double x2, double y2) {
+        int n = apertureVertices.size();
+        double[][] points = new double[2 * n][2];
+        for (int i = 0; i < n; i++) {
+            double ax = apertureVertices.get(i)[0];
+            double ay = apertureVertices.get(i)[1];
+            points[i][0]     = (ax + x1) * scale;
+            points[i][1]     = (ay + y1) * scale;
+            points[n + i][0] = (ax + x2) * scale;
+            points[n + i][1] = (ay + y2) * scale;
+        }
+
+        Path2D.Double hull = convexHull(points);
+        g2d.fill(hull);
+    }
+
+    /**
+     * Extracts the boundary vertices of a {@link Shape}, flattening any
+     * curves to line segments with the given flatness tolerance.
+     */
+    private static List<double[]> getShapeVertices(Shape shape, double flatness) {
+        List<double[]> vertices = new ArrayList<>();
+        PathIterator pi = shape.getPathIterator(null, flatness);
+        double[] coords = new double[6];
+        while (!pi.isDone()) {
+            int type = pi.currentSegment(coords);
+            if (type == PathIterator.SEG_MOVETO || type == PathIterator.SEG_LINETO) {
+                vertices.add(new double[]{coords[0], coords[1]});
+            }
+            pi.next();
+        }
+        return vertices;
+    }
+
+    // ── Convex hull (Andrew's monotone chain) ────────────────────────────────
+
+    /**
+     * Computes the convex hull of a set of 2D points using Andrew's monotone
+     * chain algorithm and returns it as a filled {@link Path2D.Double}.
+     */
+    static Path2D.Double convexHull(double[][] points) {
+        int n = points.length;
+        if (n < 2) {
+            Path2D.Double p = new Path2D.Double();
+            if (n == 1) {
+                p.moveTo(points[0][0], points[0][1]);
+            }
+            p.closePath();
+            return p;
+        }
+
+        // Sort by x, break ties by y
+        Arrays.sort(points, (a, b) -> {
+            int cmp = Double.compare(a[0], b[0]);
+            return cmp != 0 ? cmp : Double.compare(a[1], b[1]);
+        });
+
+        double[][] hull = new double[2 * n][2];
+        int k = 0;
+
+        // Lower hull
+        for (int i = 0; i < n; i++) {
+            while (k >= 2 && cross(hull[k - 2], hull[k - 1], points[i]) <= 0) k--;
+            hull[k++] = points[i];
+        }
+
+        // Upper hull
+        int lower = k + 1;
+        for (int i = n - 2; i >= 0; i--) {
+            while (k >= lower && cross(hull[k - 2], hull[k - 1], points[i]) <= 0) k--;
+            hull[k++] = points[i];
+        }
+
+        // k-1 because the last point equals the first
+        Path2D.Double path = new Path2D.Double();
+        path.moveTo(hull[0][0], hull[0][1]);
+        for (int i = 1; i < k - 1; i++) {
+            path.lineTo(hull[i][0], hull[i][1]);
+        }
+        path.closePath();
+        return path;
+    }
+
+    /** 2D cross product of vectors OA and OB. */
+    private static double cross(double[] O, double[] A, double[] B) {
+        return (A[0] - O[0]) * (B[1] - O[1]) - (A[1] - O[1]) * (B[0] - O[0]);
+    }
+
     @Override
     public void drawRegion(Path2D.Double region, Polarity polarity) {
         AffineTransform originalTransform = g2d.getTransform();
@@ -320,6 +480,23 @@ public class Graphics2DTarget implements GerberOutputTarget {
     public void drawArc(Point2D startPoint, Point2D endPoint, Point2D centerOffset,
                        Aperture aperture, Polarity polarity, boolean clockwise,
                        QuadrantMode quadrantMode) {
+        Shape apertureShape = aperture.getApertureShape();
+
+        if (apertureShape != null) {
+            // Swept-region approach: approximate the arc as a polyline and
+            // sweep the aperture cross-section along each segment.
+            drawArcSweptRegion(startPoint, endPoint, centerOffset,
+                    apertureShape, polarity, clockwise, quadrantMode);
+        } else {
+            // Stroke-based approach (circle apertures).
+            drawArcStroked(startPoint, endPoint, centerOffset,
+                    aperture, polarity, clockwise, quadrantMode);
+        }
+    }
+
+    private void drawArcStroked(Point2D startPoint, Point2D endPoint, Point2D centerOffset,
+                                Aperture aperture, Polarity polarity, boolean clockwise,
+                                QuadrantMode quadrantMode) {
         AffineTransform originalTransform = g2d.getTransform();
         g2d.setTransform(currentTransform);
         
@@ -329,12 +506,6 @@ public class Graphics2DTarget implements GerberOutputTarget {
         ArcGeometry arcGeom = new ArcGeometry(startPoint, endPoint, centerOffset, clockwise, quadrantMode);
         
         // ── Convert Gerber angles to Arc2D angles ─────────────────────────────
-        // The Graphics2D context has a Y-flip transform applied (translate + scale Y by -1).
-        // Arc2D generates path points in the pre-transform coordinate space.  Because the
-        // Y-flip negates the Y axis, the visual direction of an angle θ in the pre-transform
-        // space is the OPPOSITE of direction θ in Gerber (Y-up) space.  Negating both the
-        // start angle and the extent compensates for this, so that after the flip the arc
-        // ends up at the correct visual positions with the correct rotation direction.
         double arc2dStart  = -arcGeom.startAngle;
         double arc2dExtent = -arcGeom.angularExtent;
         
@@ -362,6 +533,44 @@ public class Graphics2DTarget implements GerberOutputTarget {
         
         g2d.draw(arc);
         
+        g2d.setTransform(originalTransform);
+    }
+
+    /**
+     * Swept-region arc rendering for non-circular apertures.
+     *
+     * <p>Approximates the arc as a series of short line segments (via
+     * {@link ArcGeometry#approximationSegments()}) and sweeps the aperture
+     * cross-section along each segment, filling the Minkowski sum.</p>
+     */
+    private void drawArcSweptRegion(Point2D startPoint, Point2D endPoint, Point2D centerOffset,
+                                     Shape apertureShape, Polarity polarity, boolean clockwise,
+                                     QuadrantMode quadrantMode) {
+        AffineTransform originalTransform = g2d.getTransform();
+        g2d.setTransform(currentTransform);
+        setColor(g2d, polarity);
+
+        ArcGeometry arcGeom = new ArcGeometry(startPoint, endPoint, centerOffset, clockwise, quadrantMode);
+
+        List<double[]> apertureVertices = getShapeVertices(apertureShape, 0.01);
+
+        int segments = arcGeom.approximationSegments();
+        double angleStep = arcGeom.angularExtent / segments;
+
+        double prevX = startPoint.getX();
+        double prevY = startPoint.getY();
+
+        for (int i = 1; i <= segments; i++) {
+            double angle = arcGeom.startAngle + i * angleStep;
+            double curX = arcGeom.centerX + arcGeom.radius * Math.cos(angle);
+            double curY = arcGeom.centerY + arcGeom.radius * Math.sin(angle);
+
+            fillSweptSegment(apertureVertices, prevX, prevY, curX, curY);
+
+            prevX = curX;
+            prevY = curY;
+        }
+
         g2d.setTransform(originalTransform);
     }
 }

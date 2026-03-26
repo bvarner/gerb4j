@@ -1,6 +1,7 @@
 package com.varnernet.gerb4j;
 
 import java.awt.BasicStroke;
+import java.awt.Shape;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import com.varnernet.gerb4j.render.GerberOutputTarget;
@@ -56,6 +57,16 @@ public class RectangleAperture extends Aperture {
     @Override
     public int getJoinStyle() {
         return BasicStroke.JOIN_MITER;
+    }
+
+    /**
+     * Returns the rectangle cross-section for swept-region D01 rendering.
+     * Per Gerber spec §4.8.4, the cross-section of the drawn line is the
+     * full axis-aligned rectangle, not a reduced stroke width.
+     */
+    @Override
+    public Shape getApertureShape() {
+        return new Rectangle2D.Double(-xSize / 2.0, -ySize / 2.0, xSize, ySize);
     }
 
     @Override

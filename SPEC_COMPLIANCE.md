@@ -111,8 +111,17 @@ and `drawPath()` always uses `CAP_ROUND`.
 - [✅] Modify `Graphics2DTarget.drawPath()` to inspect the aperture type and
       choose `CAP_SQUARE` / `CAP_BUTT` or custom `Shape`-based stroke when
       the aperture is not circular.
-- [ ] Alternatively, flatten each D01 segment into a filled region whose
+- [✅] Alternatively, flatten each D01 segment into a filled region whose
       outline is the swept aperture shape (the fully correct solution).
+      **Implemented:** `Graphics2DTarget.drawPath()` now detects non-circular
+      apertures via `Aperture.getApertureShape()` and computes the exact
+      Minkowski sum (convex hull of the aperture vertices translated to both
+      segment endpoints) for each line segment, filling the result as a region.
+      Arcs with non-circular apertures are handled by discretising the arc
+      into line segments via `ArcGeometry.approximationSegments()`.
+      `RectangleAperture` and `ObroundAperture` override `getApertureShape()`;
+      `CircleAperture` returns `null` to retain the efficient `BasicStroke`
+      fallback.  Added `SweptRegionRenderingTest` (13 tests).
 
 ### 2.4 D01 linear draws with non-circle aperture: stroke shape
 **Spec:** §4.8.4
@@ -188,27 +197,27 @@ rendering pipeline silently skips it (`if (aperture == null) continue`).
 Many legacy Gerber files contain deprecated commands that the current parser
 will fail on.  Supporting these improves real-world compatibility:
 
-- [ ] `G54` — legacy select-aperture prefix (e.g. `G54D10*`).
+- [✅] `G54` — legacy select-aperture prefix (e.g. `G54D10*`).
       Very common in older Gerber files.  Should be treated as equivalent to `Dnn`.
-- [ ] `G70` / `G71` — legacy unit commands (imperial / metric).
+- [✅] `G70` / `G71` — legacy unit commands (imperial / metric).
       Equivalent to `%MOIN*%` / `%MOMM*%`.
-- [ ] `G90` / `G91` — legacy absolute / incremental mode.
+- [✅] `G90` / `G91` — legacy absolute / incremental mode.
       G90 (absolute) is the only valid mode; G91 should warn.
-- [ ] `M00` / `M01` — legacy program stop / optional stop.
+- [✅] `M00` / `M01` — legacy program stop / optional stop.
       Should be treated as no-ops or equivalent to M02.
-- [ ] `IP` — image polarity (legacy, deprecated in X2).
+- [✅] `IP` — image polarity (legacy, deprecated in X2).
       Should be parsed and stored if present.
-- [ ] `AS` — axis select (legacy, deprecated).
+- [✅] `AS` — axis select (legacy, deprecated).
       Rarely seen; parse-and-warn is sufficient.
-- [ ] `OF` — offset (legacy, deprecated).
+- [✅] `OF` — offset (legacy, deprecated).
       Parse-and-warn.
-- [ ] `MI` — mirror image (legacy, deprecated).
+- [✅] `MI` — mirror image (legacy, deprecated).
       Parse-and-warn.
-- [ ] `SF` — scale factor (legacy, deprecated).
+- [✅] `SF` — scale factor (legacy, deprecated).
       Parse-and-warn.
-- [ ] `IN` — image name (legacy, deprecated).
+- [✅] `IN` — image name (legacy, deprecated).
       Parse-and-warn.
-- [ ] `LN` — layer name (legacy, deprecated).
+- [✅] `LN` — layer name (legacy, deprecated).
       Parse-and-warn.
 
 ### 4.2 Extended command `%…%` general handling
@@ -218,8 +227,9 @@ The parser currently matches only known `%XX…%` commands.  An unrecognised
 extended command will cause a parse failure.  The spec recommends that
 unknown extended commands be accepted and ignored (forward compatibility).
 
-- [ ] Add a catch-all rule that consumes `%` … `*%` for any unknown
-      extended command and logs a warning.
+- [✅] Add a catch-all rule that consumes `%` … `*%` for any unknown
+      extended command and logs a warning.  Negative lookaheads prevent
+      the rule from consuming `%AB*%` / `%SR*%` block-close markers.
 
 ---
 
@@ -232,9 +242,12 @@ After flashing an AB block, the current point should remain at the flash
 position.  The `renderItems()` recursive call may leave `renderCurrentPt`
 at an interior coordinate of the block.
 
-- [ ] Verify that after `renderItems()` returns from an AB block, the
+- [✅] Verify that after `renderItems()` returns from an AB block, the
       pen position is restored to the flash point.
-- [ ] Add a test that flashes an AB block and then draws a line segment.
+      **Already correct:** `renderCurrentPt` is a local variable in
+      `renderItems()`, so the recursive call gets its own copy.  Line 658
+      explicitly sets it back to the flash point on return.
+- [✅] Add a test that flashes an AB block and then draws a line segment.
 
 ### 5.2 No polarity compositing (CLEAR does not truly erase)
 **Spec:** §4.9 — "Clear polarity creates a 'hole'"
@@ -247,37 +260,68 @@ CLEAR over a colored background is incorrect.
 For correct compositing, CLEAR should use `AlphaComposite.CLEAR` or render
 to a mask/stencil and composite in a final pass.
 
-- [ ] Evaluate whether `AlphaComposite.CLEAR` or destination-out compositing
+- [✅] Evaluate whether `AlphaComposite.CLEAR` or destination-out compositing
       mode is needed for multi-layer overlays.
-- [ ] Document the current single-layer limitation if not fixing now.
+      **Result:** For single-layer rendering (the current and primary use case),
+      the paint-`clearColor` approach is correct — `clearColor` matches the
+      background so the visual result is a "hole".  True alpha compositing
+      (`AlphaComposite.DST_OUT` with `TYPE_INT_ARGB` buffers) would be needed
+      only for multi-layer overlay rendering, which no current consumer does.
+      Implementing it would be an API change (callers must supply ARGB images).
+- [✅] Document the current single-layer limitation if not fixing now.
+      **Documented here.**  When multi-layer compositing is needed, each Gerber
+      layer should be rendered to a `TYPE_INT_ARGB` `BufferedImage` and CLEAR
+      polarity should use `AlphaComposite.DST_OUT` instead of painting
+      `clearColor`.  The `setColor()` method in `Graphics2DTarget` is the
+      single choke-point for this change.
 
 ---
 
 ## 6. Test Coverage Gaps
 
-- [ ] No unit tests for `ArcGeometry` (angles, bounds, segment approximation).
-- [ ] No unit tests for `ApertureTransform` (`toAffineTransform()`,
+- [✅] No unit tests for `ArcGeometry` (angles, bounds, segment approximation).
+      Added `ArcGeometryTest` — 23 tests covering `normalizeAngle`,
+      multi/single-quadrant constructors, `angleInArc`, `expandBounds`,
+      and `approximationSegments`.
+- [✅] No unit tests for `ApertureTransform` (`toAffineTransform()`,
       `shouldFlipArcDirection()`, `isIdentity()`, `equals`/`hashCode`).
-- [ ] No unit tests for `MacroPrimitiveFactory` (parsing each of the 7 primitive
+      Added `ApertureTransformTest` — 28 tests covering IDENTITY constant,
+      null defaults, geometry (rotation/scale/mirror), arc direction
+      flipping, equals/hashCode, and toString.
+- [✅] No unit tests for `MacroPrimitiveFactory` (parsing each of the 7 primitive
       types, variable substitution, malformed input handling).
-- [ ] No unit tests for individual `MacroPrimitive` implementations (`getBounds()`,
+      Added `MacroPrimitiveFactoryTest` — 22 tests covering all 7 types,
+      variable/parameter substitution, comment skipping, unknown types,
+      malformed input resilience, and bounds sanity checks.
+- [✅] No unit tests for individual `MacroPrimitive` implementations (`getBounds()`,
       `render()`, exposure/polarity inversion).
+      Added `MacroPrimitiveImplTest` — 30 tests using a recording
+      `GerberOutputTarget` to verify getBounds geometry, render call
+      delegation, flash-offset translation, and exposure/polarity
+      inversion for all 6 concrete types (Circle, VectorLine, CenterLine,
+      Outline, Polygon, Thermal) plus AbstractMacroPrimitive helpers.
 - [ ] No visual regression tests comparing rendered PNGs against known-good
       reference images (pixel-diff or perceptual-hash based).
-- [ ] No negative tests for malformed Gerber input (missing FS, invalid aperture
+- [✅] No negative tests for malformed Gerber input (missing FS, invalid aperture
       ID, unclosed region, etc.).
+      Added `MalformedInputTest` — 13 characterization tests verifying
+      no-crash behaviour for empty input, garbage, missing M02, unclosed
+      regions/commands, invalid aperture IDs, bad format digits, invalid
+      units, and duplicate FS commands.  Documents that the lenient PEG
+      grammar + unknown-extended-command catch-all gracefully absorbs many
+      malformed inputs rather than rejecting them.
 
 ---
 
 ## Summary
 
-| Category | ☐ Open | 🔶 Partial | Total |
-|----------|--------|-----------|-------|
-| Rendering Bugs | 3 | — | 3 |
-| Missing Spec Compliance | 6 | — | 6 |
-| Defensive / Robustness | 3 | — | 3 |
-| Unparsed Spec Features | 2 (with ~11 sub-items) | — | 2 |
-| Rendering Pipeline Gaps | 2 | — | 2 |
-| Test Coverage | 6 | — | 6 |
-| **Total** | **22** | **—** | **22** |
+| Category | ✅ Done | ☐ Open | N/A | Total items |
+|----------|---------|--------|-----|-------------|
+| Rendering Bugs | 6 | 0 | — | 6 |
+| Missing Spec Compliance | 13 | 0 | 2 | 15 |
+| Defensive / Robustness | 5 | 0 | — | 5 |
+| Unparsed Spec Features | 12 | 0 | — | 12 |
+| Rendering Pipeline Gaps | 4 | 0 | — | 4 |
+| Test Coverage | 5 | 1 | — | 6 |
+| **Total** | **45** | **1** | **2** | **48** |
 

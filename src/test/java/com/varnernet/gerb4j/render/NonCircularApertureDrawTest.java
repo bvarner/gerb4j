@@ -121,8 +121,8 @@ public class NonCircularApertureDrawTest {
     @Test
     public void rectangleAperture_D01_verticalLine_correctWidth() {
         // Draw a vertical line from (100, 30) to (100, 170) with a 20x10 rect aperture.
-        // The stroke width should be min(20, 10) = 10.
-        // Pixels at (100±4, y) should be black; at (100±6, y) should be white.
+        // Per Gerber spec §4.8.4, the full rectangle cross-section (20 wide, 10 high) is
+        // swept along the path.  The horizontal extent is ±10 (half of xSize=20).
         RectangleAperture rect = new RectangleAperture("D10", "20", "10", null);
         Path2D.Double path = new Path2D.Double();
         path.moveTo(100, 30);
@@ -131,17 +131,17 @@ public class NonCircularApertureDrawTest {
         target.drawPath(path, rect, Polarity.DARK);
         flushGraphics();
 
-        // Inside the stroke width (±4 from centre)
-        assertEquals("Pixel 4 px left of line should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(96, 100));
-        assertEquals("Pixel 4 px right of line should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(104, 100));
+        // Inside the swept width (±9 from centre, well within ±10)
+        assertEquals("Pixel 9 px left of line should be black",
+                Color.BLACK.getRGB(), testImage.getRGB(91, 100));
+        assertEquals("Pixel 9 px right of line should be black",
+                Color.BLACK.getRGB(), testImage.getRGB(109, 100));
 
-        // Outside the stroke width (±6 from centre)
-        assertEquals("Pixel 6 px left of line should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(94, 100));
-        assertEquals("Pixel 6 px right of line should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(106, 100));
+        // Outside the swept width (±11 from centre, beyond ±10)
+        assertEquals("Pixel 11 px left of line should be white",
+                Color.WHITE.getRGB(), testImage.getRGB(89, 100));
+        assertEquals("Pixel 11 px right of line should be white",
+                Color.WHITE.getRGB(), testImage.getRGB(111, 100));
     }
 
     // ── Circle aperture D01 still uses round caps ────────────────────────────

@@ -40,6 +40,7 @@ public class GerberParser extends BaseParser<Object> {
                         FS(),
                         AD(),
                         AM(),
+                        G54(),
                         Dnn(),
                         D01(),
                         D02(),
@@ -49,6 +50,10 @@ public class GerberParser extends BaseParser<Object> {
                         G03(),
                         G74(),
                         G75(),
+                        G70(),
+                        G71(),
+                        G90(),
+                        G91(),
                         LP(),
                         LM(),
                         LR(),
@@ -56,13 +61,19 @@ public class GerberParser extends BaseParser<Object> {
                         RegionStatement(),
                         ABStatement(),
                         SRStatement(),
+                        IP(),
+                        AS(),
+                        OF(),
+                        MI(),
+                        SF(),
+                        IN(),
+                        LN(),
                         TF(),
                         TA(),
                         TO(),
-                        TD()
+                        TD(),
+                        UnknownExtendedCommand()
                 )),
-                M02(),
-                EOI,
                 new Action() {
                     @Override
                     public boolean run(Context context) {
@@ -437,7 +448,162 @@ public class GerberParser extends BaseParser<Object> {
      * @return
      */
     Rule M02() {
-        return String("M02*");
+        return FirstOf(String("M02*"), String("M00*"), String("M01*"));
+    }
+
+    // ── Deprecated commands (§8) — accepted for backward compatibility ──────
+
+    /**
+     * G54 — legacy select-aperture prefix.  {@code G54Dnn*} is equivalent to
+     * {@code Dnn*}.  Very common in older Gerber files.
+     */
+    Rule G54() {
+        Var<GerberContext> gerber = new Var<>();
+        Var<String> identifier = new Var<>();
+        return Sequence(
+                gerber.set((GerberContext) pop()),
+                String("G54"),
+                ApertureIdentifier(identifier),
+                String("*"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        String id = identifier.get().substring(1);
+                        gerber.get().setCurrentApertureId(id);
+                        return true;
+                    }
+                },
+                push(gerber.get())
+        );
+    }
+
+    /**
+     * G70 — legacy imperial unit command.  Equivalent to {@code %MOIN*%}.
+     */
+    Rule G70() {
+        return Sequence(
+                String("G70*"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.setMode(Mode.IN);
+                        }
+                        return true;
+                    }
+                }
+        );
+    }
+
+    /**
+     * G71 — legacy metric unit command.  Equivalent to {@code %MOMM*%}.
+     */
+    Rule G71() {
+        return Sequence(
+                String("G71*"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        GerberContext ctx = currentParsingContext.get();
+                        if (ctx != null) {
+                            ctx.setMode(Mode.MM);
+                        }
+                        return true;
+                    }
+                }
+        );
+    }
+
+    /** G90 — legacy absolute coordinate mode (the only valid mode). Accepted and ignored. */
+    Rule G90() {
+        return String("G90*");
+    }
+
+    /** G91 — legacy incremental coordinate mode (deprecated, not supported). Accepted with warning. */
+    Rule G91() {
+        return Sequence(
+                String("G91*"),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        java.util.logging.Logger.getLogger(GerberParser.class.getName())
+                                .warning("G91 (incremental mode) is deprecated and not supported. Coordinates will be treated as absolute.");
+                        return true;
+                    }
+                }
+        );
+    }
+
+    /** %IP — image polarity (deprecated). Parsed and ignored. */
+    Rule IP() {
+        return Sequence(String("%IP"), FirstOf(String("POS"), String("NEG")), String("*%"));
+    }
+
+    /** %AS — axis select (deprecated). Parsed and ignored. */
+    Rule AS() {
+        Var<String> content = new Var<>();
+        return Sequence(String("%AS"), AString(content), String("*%"));
+    }
+
+    /** %OF — offset (deprecated). Parsed and ignored. */
+    Rule OF() {
+        Var<String> content = new Var<>();
+        return Sequence(String("%OF"), AString(content), String("*%"));
+    }
+
+    /** %MI — mirror image (deprecated). Parsed and ignored. */
+    Rule MI() {
+        Var<String> content = new Var<>();
+        return Sequence(String("%MI"), AString(content), String("*%"));
+    }
+
+    /** %SF — scale factor (deprecated). Parsed and ignored. */
+    Rule SF() {
+        Var<String> content = new Var<>();
+        return Sequence(String("%SF"), AString(content), String("*%"));
+    }
+
+    /** %IN — image name (deprecated). Parsed and ignored. */
+    Rule IN() {
+        Var<String> content = new Var<>();
+        return Sequence(String("%IN"), AString(content), String("*%"));
+    }
+
+    /** %LN — layer name (deprecated). Parsed and ignored. */
+    Rule LN() {
+        Var<String> content = new Var<>();
+        return Sequence(String("%LN"), AString(content), String("*%"));
+    }
+
+    /**
+     * Catch-all for unknown extended commands ({@code %XX…*%}).
+     * <p>
+     * Per spec §3.4, unknown extended commands should be accepted and ignored
+     * for forward compatibility.  This rule must be the <b>last</b> alternative
+     * in the {@code FirstOf} list so that it only matches when no known command
+     * does.
+     * <p>
+     * Negative lookaheads prevent this rule from consuming block-close markers
+     * ({@code %AB*%}, {@code %SR*%}) that terminate AB/SR statements.
+     */
+    Rule UnknownExtendedCommand() {
+        Var<String> content = new Var<>();
+        return Sequence(
+                Ch('%'),
+                TestNot(String("AB*%")),
+                TestNot(String("SR*%")),
+                Sequence(OneOrMore(new AnyExceptMatcher(new char[]{'%'})), content.set(match())),
+                Ch('%'),
+                new Action() {
+                    @Override
+                    public boolean run(Context context) {
+                        java.util.logging.Logger.getLogger(GerberParser.class.getName())
+                                .warning("Ignoring unknown extended command: %" + content.get() + "%");
+                        return true;
+                    }
+                }
+        );
     }
 
     /**
@@ -1031,6 +1197,7 @@ public class GerberParser extends BaseParser<Object> {
                         FS(),
                         AD(),
                         AM(),
+                        G54(),
                         Dnn(),
                         D01(),
                         D02(),
@@ -1040,6 +1207,10 @@ public class GerberParser extends BaseParser<Object> {
                         G03(),
                         G74(),
                         G75(),
+                        G70(),
+                        G71(),
+                        G90(),
+                        G91(),
                         LP(),
                         LM(),
                         LR(),
@@ -1047,10 +1218,18 @@ public class GerberParser extends BaseParser<Object> {
                         RegionStatement(),
                         ABStatement(),
                         SRStatement(),
+                        IP(),
+                        AS(),
+                        OF(),
+                        MI(),
+                        SF(),
+                        IN(),
+                        LN(),
                         TF(),
                         TA(),
                         TO(),
-                        TD()
+                        TD(),
+                        UnknownExtendedCommand()
                 ));
     }
 

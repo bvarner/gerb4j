@@ -1,7 +1,9 @@
 package com.varnernet.gerb4j;
 
+import java.awt.Shape;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
 import com.varnernet.gerb4j.render.GerberOutputTarget;
 
 public class ObroundAperture extends Aperture {
@@ -42,6 +44,18 @@ public class ObroundAperture extends Aperture {
     @Override
     public double getStrokeWidth() {
         return Math.min(xSize, ySize);
+    }
+
+    /**
+     * Returns the obround (stadium) cross-section for swept-region D01 rendering.
+     * Per Gerber spec §4.8.4, the cross-section of the drawn line is the full
+     * stadium shape (rounded rectangle with semicircular ends).
+     */
+    @Override
+    public Shape getApertureShape() {
+        double cornerDiam = Math.min(xSize, ySize);
+        return new RoundRectangle2D.Double(-xSize / 2.0, -ySize / 2.0,
+                xSize, ySize, cornerDiam, cornerDiam);
     }
 
     @Override

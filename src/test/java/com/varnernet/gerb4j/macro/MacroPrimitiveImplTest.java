@@ -314,23 +314,15 @@ public class MacroPrimitiveImplTest {
     }
 
     @Test
-    public void thermal_render_producesOuterInnerAndGaps() {
+    public void thermal_render_producesCompositeRegion() {
         ThermalMacroPrimitive th = new ThermalMacroPrimitive(0, 0, 0.8, 0.55, 0.125, 0);
         RecordingTarget t = new RecordingTarget();
         th.render(ORIGIN, t, Polarity.DARK);
 
-        // Outer circle (DARK) + inner circle (CLEAR) + 2 gap rectangles (CLEAR)
-        assertEquals(4, t.calls.size());
-        assertEquals("circle", t.calls.get(0));  // outer disc
-        assertEquals("circle", t.calls.get(1));  // inner hole
-        assertEquals("region", t.calls.get(2));  // gap rect 1
-        assertEquals("region", t.calls.get(3));  // gap rect 2
-
-        // Outer is DARK, inner + gaps are CLEAR
+        // Single composite region (outer − inner − gap1 − gap2) rendered as one drawRegion call
+        assertEquals(1, t.calls.size());
+        assertEquals("region", t.calls.get(0));
         assertEquals(Polarity.DARK, t.polarities.get(0));
-        assertEquals(Polarity.CLEAR, t.polarities.get(1));
-        assertEquals(Polarity.CLEAR, t.polarities.get(2));
-        assertEquals(Polarity.CLEAR, t.polarities.get(3));
     }
 
     @Test
@@ -339,24 +331,31 @@ public class MacroPrimitiveImplTest {
         RecordingTarget t = new RecordingTarget();
         th.render(ORIGIN, t, Polarity.CLEAR);
 
-        // When base polarity is CLEAR, outer becomes CLEAR, cutouts become DARK
+        // When base polarity is CLEAR, the composite region is rendered with CLEAR
+        assertEquals(1, t.calls.size());
         assertEquals(Polarity.CLEAR, t.polarities.get(0));
-        assertEquals(Polarity.DARK, t.polarities.get(1));
     }
 
     @Test
     public void thermal_render_atFlashOffset() {
+        // centerX=1, centerY=2 relative to flash point; OFFSET = (10, 20)
+        // → absolute center should be (11, 22)
         ThermalMacroPrimitive th = new ThermalMacroPrimitive(1, 2, 0.8, 0.55, 0.125, 0);
-        final Point2D[] captured = new Point2D[1];
+        final Path2D.Double[] captured = new Path2D.Double[1];
         RecordingTarget t = new RecordingTarget() {
-            @Override public void drawCircle(Point2D center, double d, double r, Polarity p) {
-                super.drawCircle(center, d, r, p);
-                if (captured[0] == null) captured[0] = center; // first call = outer
+            @Override public void drawRegion(Path2D.Double region, Polarity p) {
+                super.drawRegion(region, p);
+                if (captured[0] == null) captured[0] = region;
             }
         };
         th.render(OFFSET, t, Polarity.DARK);
-        assertEquals(11.0, captured[0].getX(), TOL); // 10 + 1
-        assertEquals(22.0, captured[0].getY(), TOL); // 20 + 2
+
+        // The composite region's bounding box should be centred at (11, 22)
+        Rectangle2D bounds = captured[0].getBounds2D();
+        double regionCenterX = bounds.getCenterX();
+        double regionCenterY = bounds.getCenterY();
+        assertEquals(11.0, regionCenterX, 0.01); // 10 + 1
+        assertEquals(22.0, regionCenterY, 0.01); // 20 + 2
     }
 
     // ═══════════════════════════════════════════════════════════════════════════

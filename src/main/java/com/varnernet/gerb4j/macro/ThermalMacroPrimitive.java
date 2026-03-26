@@ -1,5 +1,7 @@
 package com.varnernet.gerb4j.macro;
 
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -12,9 +14,15 @@ import com.varnernet.gerb4j.render.GerberOutputTarget;
  *
  * <p>Per spec §4.5.1.7, a thermal relief is an annular ring (outer circle minus
  * inner circle) with <em>four gap cutouts</em> arranged in a cross pattern.
- * The cutouts are rendered as two overlapping CLEAR rectangles — one at
+ * The cutouts are subtracted via {@link Area} boolean operations — one at
  * {@code rotation} degrees and one at {@code rotation + 90°} — each spanning
  * the full outer diameter with height {@code gapThickness}.</p>
+ *
+ * <p>The thermal is constructed as a single composite {@link Area} and rendered
+ * in one {@code drawRegion()} call.  This avoids rasterization mismatches
+ * between {@link Ellipse2D} and {@link Path2D} that caused sub-pixel dark-dot
+ * artifacts at the gap tips when the shape was previously painted as a sequence
+ * of DARK circle → CLEAR circle → CLEAR rectangles.</p>
  */
 final class ThermalMacroPrimitive implements MacroPrimitive {
 
@@ -43,31 +51,33 @@ final class ThermalMacroPrimitive implements MacroPrimitive {
 
     @Override
     public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
-        Point2D center = new Point2D.Double(
-                flashPoint.getX() + centerX,
-                flashPoint.getY() + centerY);
+        double cx = flashPoint.getX() + centerX;
+        double cy = flashPoint.getY() + centerY;
+        double outerR = outerDiameter / 2.0;
+        double innerR = innerDiameter / 2.0;
 
-        // 1. Outer disc
-        target.drawCircle(center, outerDiameter, 0.0, polarity);
+        // Build the thermal as a single composite Area:
+        //   outer circle – inner circle – gap rect 1 – gap rect 2
+        // This avoids sub-pixel rasterization mismatches between Ellipse2D and
+        // Path2D that caused dark-dot artifacts at gap tips.
+        Area thermal = new Area(new Ellipse2D.Double(
+                cx - outerR, cy - outerR, outerDiameter, outerDiameter));
 
-        // All cutouts use the opposite polarity
-        Polarity clearPolarity = (polarity == Polarity.DARK) ? Polarity.CLEAR : Polarity.DARK;
+        thermal.subtract(new Area(new Ellipse2D.Double(
+                cx - innerR, cy - innerR, innerDiameter, innerDiameter)));
 
-        // 2. Inner hole
-        target.drawCircle(center, innerDiameter, 0.0, clearPolarity);
+        thermal.subtract(new Area(createGapRect(cx, cy, outerDiameter, gapThickness, rotation)));
+        thermal.subtract(new Area(createGapRect(cx, cy, outerDiameter, gapThickness, rotation + 90.0)));
 
-        // 3. Four gap cutouts — two CLEAR rectangles crossing at 90°.
-        //    Each spans the full outer diameter and is gapThickness wide.
-        drawGapRect(center, outerDiameter, gapThickness, rotation,        target, clearPolarity);
-        drawGapRect(center, outerDiameter, gapThickness, rotation + 90.0, target, clearPolarity);
+        target.drawRegion(new Path2D.Double(thermal), polarity);
     }
 
     /**
-     * Draw a filled rectangle of size {@code length × gap} centred at {@code centre},
-     * rotated CCW by {@code rotDeg} degrees.
+     * Create a filled rectangle of size {@code length × gap} centred at
+     * {@code (cx, cy)}, rotated CCW by {@code rotDeg} degrees.
      */
-    private static void drawGapRect(Point2D centre, double length, double gap, double rotDeg,
-                                     GerberOutputTarget target, Polarity polarity) {
+    private static Path2D.Double createGapRect(double cx, double cy,
+                                                double length, double gap, double rotDeg) {
         double hw = length / 2.0;
         double hg = gap    / 2.0;
 
@@ -81,22 +91,14 @@ final class ThermalMacroPrimitive implements MacroPrimitive {
 
         Path2D.Double path = new Path2D.Double();
         for (int i = 0; i < 4; i++) {
-            double[] rot = rotatePoint(local[i][0], local[i][1], rotDeg);
-            double wx = centre.getX() + rot[0];
-            double wy = centre.getY() + rot[1];
+            double[] rot = AbstractMacroPrimitive.rotatePoint(local[i][0], local[i][1], rotDeg);
+            double wx = cx + rot[0];
+            double wy = cy + rot[1];
             if (i == 0) path.moveTo(wx, wy);
             else        path.lineTo(wx, wy);
         }
         path.closePath();
-        target.drawRegion(path, polarity);
-    }
-
-    /** Rotate point (x,y) CCW by {@code degrees} about the origin. */
-    private static double[] rotatePoint(double x, double y, double degrees) {
-        if (degrees == 0.0) return new double[]{x, y};
-        double r = Math.toRadians(degrees);
-        double c = Math.cos(r), s = Math.sin(r);
-        return new double[]{x * c - y * s, x * s + y * c};
+        return path;
     }
 }
 

@@ -97,12 +97,15 @@ public class Graphics2DTarget implements GerberOutputTarget {
             applyCoordinateTransform();
         }
         
-        // Set up rendering hints
-        // Disable anti-aliasing for pixel-perfect rendering in tests
-        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, 
-                            RenderingHints.VALUE_ANTIALIAS_OFF);
-        g2d.setRenderingHint(RenderingHints.KEY_RENDERING, 
-                            RenderingHints.VALUE_RENDER_SPEED);
+        // Set up rendering hints for quality output
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                             RenderingHints.VALUE_ANTIALIAS_ON);
+        // STROKE_PURE prevents Java2D from normalising stroke coordinates to
+        // integer pixel boundaries, which would defeat antialiasing on thin lines.
+        g2d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
+                             RenderingHints.VALUE_STROKE_PURE);
+        g2d.setRenderingHint(RenderingHints.KEY_RENDERING,
+                             RenderingHints.VALUE_RENDER_QUALITY);
     }
     
     /**

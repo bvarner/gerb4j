@@ -30,9 +30,20 @@ public class RendererTestUtils {
     }
     
     // ===== Pixel Analysis =====
-    
+
     /**
-     * Count pixels with exact color
+     * Luminance of an sRGB pixel value (0 = black, 255 = white).
+     * Uses the standard Rec.601 coefficients.
+     */
+    private static int luminance(int rgb) {
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >>  8) & 0xFF;
+        int b =  rgb        & 0xFF;
+        return (int) (0.299 * r + 0.587 * g + 0.114 * b);
+    }
+
+    /**
+     * Count pixels with exact color (use only when antialiasing is known to be off).
      */
     public static int countPixelsWithColor(BufferedImage image, int rgb) {
         int count = 0;
@@ -45,49 +56,66 @@ public class RendererTestUtils {
         }
         return count;
     }
-    
+
     /**
-     * Count black pixels (RGB 0,0,0)
+     * Count pixels that are "dark" — luminance below 128.
+     * Works correctly with antialiasing enabled (AA edge pixels are grey,
+     * not pure black, but are still counted as dark).
      */
     public static int countBlackPixels(BufferedImage image) {
-        return countPixelsWithColor(image, Color.BLACK.getRGB());
+        int count = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (luminance(image.getRGB(x, y)) < 128) count++;
+            }
+        }
+        return count;
     }
-    
+
     /**
-     * Count white pixels (RGB 255,255,255)
+     * Count pixels that are "light" — luminance 200 or above.
+     * Works correctly with antialiasing enabled.
      */
     public static int countWhitePixels(BufferedImage image) {
-        return countPixelsWithColor(image, Color.WHITE.getRGB());
+        int count = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (luminance(image.getRGB(x, y)) >= 200) count++;
+            }
+        }
+        return count;
     }
-    
+
     /**
-     * Count non-white pixels (everything except white)
+     * Count non-white pixels (luminance below 200).
      */
     public static int countNonWhitePixels(BufferedImage image) {
         return (image.getWidth() * image.getHeight()) - countWhitePixels(image);
     }
-    
+
     /**
-     * Get percentage of image that is black
+     * Get percentage of image that is dark.
      */
     public static double getBlackPercentage(BufferedImage image) {
         int totalPixels = image.getWidth() * image.getHeight();
         int blackPixels = countBlackPixels(image);
         return (double) blackPixels / totalPixels * 100.0;
     }
-    
+
     /**
-     * Check if pixel at (x, y) is black
+     * Check if pixel at (x, y) is "dark" (luminance &lt; 128).
+     * Works correctly with antialiasing enabled.
      */
     public static boolean isPixelBlack(BufferedImage image, int x, int y) {
-        return image.getRGB(x, y) == Color.BLACK.getRGB();
+        return luminance(image.getRGB(x, y)) < 128;
     }
-    
+
     /**
-     * Check if pixel at (x, y) is white
+     * Check if pixel at (x, y) is "light" (luminance &ge; 200).
+     * Works correctly with antialiasing enabled.
      */
     public static boolean isPixelWhite(BufferedImage image, int x, int y) {
-        return image.getRGB(x, y) == Color.WHITE.getRGB();
+        return luminance(image.getRGB(x, y)) >= 200;
     }
     
     // ===== Image Comparison =====
@@ -273,7 +301,7 @@ public class RendererTestUtils {
                 if (nx >= 0 && nx < image.getWidth() && 
                     ny >= 0 && ny < image.getHeight() && 
                     !visited[ny][nx] && 
-                    image.getRGB(nx, ny) == Color.BLACK.getRGB()) {
+                    isPixelBlack(image, nx, ny)) {
                     visited[ny][nx] = true;
                     queue.add(new int[]{nx, ny});
                 }

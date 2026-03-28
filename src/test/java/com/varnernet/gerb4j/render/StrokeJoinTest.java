@@ -5,8 +5,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 
-import org.junit.Before;
-import org.junit.After;
 import org.junit.Test;
 
 import com.varnernet.gerb4j.CircleAperture;
@@ -24,35 +22,7 @@ import static org.junit.Assert.*;
  * rectangular aperture it is closest to {@code JOIN_MITER} (or bevel at
  * very acute angles).</p>
  */
-public class StrokeJoinTest {
-
-    private BufferedImage testImage;
-    private Graphics2D g2d;
-    private Graphics2DTarget target;
-
-    @Before
-    public void setUp() {
-        testImage = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
-        g2d = testImage.createGraphics();
-        g2d.setColor(Color.WHITE);
-        g2d.fillRect(0, 0, 300, 300);
-        target = new Graphics2DTarget(g2d, 1.0, Color.BLACK, Color.WHITE);
-    }
-
-    @After
-    public void tearDown() {
-        if (g2d != null) {
-            g2d.dispose();
-            g2d = null;
-        }
-    }
-
-    private void flushGraphics() {
-        if (g2d != null) {
-            g2d.dispose();
-            g2d = null;
-        }
-    }
+public class StrokeJoinTest extends RendererTestBase {
 
     /**
      * Right-angle join with a circular aperture — the apex of the join

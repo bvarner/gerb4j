@@ -1,9 +1,6 @@
 package com.varnernet.gerb4j;
 
 import org.junit.Test;
-import org.parboiled.Parboiled;
-import org.parboiled.parserunners.ReportingParseRunner;
-import org.parboiled.support.ParsingResult;
 
 import static org.junit.Assert.*;
 
@@ -11,14 +8,7 @@ import static org.junit.Assert.*;
  * Spec Compliance Test: Validates implementation against Ucamco examples
  * Uses actual Ucamco example file: 2-13-1_Two_square_boxes.gbr
  */
-public class UcamcoSpecComplianceTest {
-
-    private GerberContext parseStart(final String input) {
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result = new ReportingParseRunner<>(parser.Start()).run(input);
-        assertTrue("Parse failed: " + (result.hasErrors() ? result.parseErrors : ""), result.matched);
-        return (GerberContext) result.resultValue;
-    }
+public class UcamcoSpecComplianceTest extends GerberParserTestBase {
 
     /**
      * Ucamco Example 1: Two Square Boxes
@@ -37,7 +27,7 @@ public class UcamcoSpecComplianceTest {
                        "Y0D01*\n" +            // Draw to (0.0, 0.0) - X omitted, should retain 0.0
                        "M02*";
         
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         
         // Final point should be at origin (0,0)
         assertNotNull("Current point should be set", ctx.getCurrentPoint());
@@ -63,7 +53,7 @@ public class UcamcoSpecComplianceTest {
                        "X2000000D02*\n" +           // Move to (2.0, 7.0) - Y omitted
                        "M02*";
         
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         
         assertNotNull("Current point should be set", ctx.getCurrentPoint());
         assertEquals("Final X should be 2.0", 2.0, ctx.getCurrentPoint().getX(), 0.001);
@@ -80,7 +70,7 @@ public class UcamcoSpecComplianceTest {
                        "X2420000Y2750000D02*\n" +  // With format 36: 002.420000, 002.750000
                        "M02*";
         
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         
         assertNotNull("Current point should be set", ctx.getCurrentPoint());
         assertEquals("X should be 2.420000", 2.420, ctx.getCurrentPoint().getX(), 0.001);
@@ -99,7 +89,7 @@ public class UcamcoSpecComplianceTest {
                        "X5000000Y5000000D01*\n" +
                        "M02*";
         
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         
         // After G01 and D01, current point should be updated to (5.0, 5.0)
         assertNotNull("Current point should be set", ctx.getCurrentPoint());
@@ -116,17 +106,17 @@ public class UcamcoSpecComplianceTest {
     public void testValidFormatSpecifications() {
         // Test valid format 26
         String input26 = "%FSLAX26Y26*%\nM02*";
-        GerberContext ctx = parseStart(input26.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input26.replaceAll("\\n", ""));
         assertNotNull("Format 26 should parse", ctx);
         
         // Test valid format 36
         String input36 = "%FSLAX36Y36*%\nM02*";
-        ctx = parseStart(input36.replaceAll("\\n", ""));
+        ctx = parseGerber(input36.replaceAll("\\n", ""));
         assertNotNull("Format 36 should parse", ctx);
         
         // Test valid format 25
         String input25 = "%FSLAX25Y25*%\nM02*";
-        ctx = parseStart(input25.replaceAll("\\n", ""));
+        ctx = parseGerber(input25.replaceAll("\\n", ""));
         assertNotNull("Format 25 should parse", ctx);
     }
 
@@ -137,14 +127,14 @@ public class UcamcoSpecComplianceTest {
     @Test
     public void testModeSpecification_Metric() {
         String input = "%FSLAX26Y26*%\n%MOMM*%\nM02*";
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         assertEquals("Mode should be MM (metric)", Mode.MM, ctx.getUnit());
     }
 
     @Test
     public void testModeSpecification_Imperial() {
         String input = "%FSLAX26Y26*%\n%MOIN*%\nM02*";
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         assertEquals("Mode should be IN (imperial)", Mode.IN, ctx.getUnit());
     }
 
@@ -160,7 +150,7 @@ public class UcamcoSpecComplianceTest {
                        "X0Y0D03*\n" +             // Flash at (0,0)
                        "M02*";
         
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         
         assertEquals("Current aperture should be D10", "10", ctx.getCurrentApertureId());
         assertNotNull("Current point should be set", ctx.getCurrentPoint());
@@ -178,7 +168,7 @@ public class UcamcoSpecComplianceTest {
                        "X3000000Y4000000D03*\n" +  // Flash at (3.0, 4.0)
                        "M02*";
         
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         
         assertNotNull("Current point should be set after D03", ctx.getCurrentPoint());
         assertEquals("X should be 3.0", 3.0, ctx.getCurrentPoint().getX(), 0.001);
@@ -192,14 +182,14 @@ public class UcamcoSpecComplianceTest {
     @Test
     public void testLoadPolarity_Dark() {
         String input = "%FSLAX26Y26*%\n%MOMM*%\n%LPD*%\nM02*";
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         assertEquals("Polarity should be DARK", Polarity.DARK, ctx.getPolarity());
     }
 
     @Test
     public void testLoadPolarity_Clear() {
         String input = "%FSLAX26Y26*%\n%MOMM*%\n%LPC*%\nM02*";
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         assertEquals("Polarity should be CLEAR", Polarity.CLEAR, ctx.getPolarity());
     }
 
@@ -210,7 +200,7 @@ public class UcamcoSpecComplianceTest {
     @Test
     public void testCommentHandling() {
         String input = "%FSLAX26Y26*%\nG04 This is a comment*\n%MOMM*%\nM02*";
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         assertNotNull("Should parse successfully with comments", ctx);
         assertEquals("Mode should still be set despite comment", Mode.MM, ctx.getUnit());
     }
@@ -228,7 +218,7 @@ public class UcamcoSpecComplianceTest {
                        "%LS1.5*%\n" +      // Scale 1.5x
                        "M02*";
         
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         
         assertEquals("Polarity should be DARK", Polarity.DARK, ctx.getPolarity());
         assertEquals("Mirroring should be XY", Mirror.XY, ctx.getMirroring());
@@ -245,7 +235,7 @@ public class UcamcoSpecComplianceTest {
                        "%TD*%\n" +
                        "M02*";
 
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         assertNotNull(ctx);
     }
 
@@ -258,7 +248,7 @@ public class UcamcoSpecComplianceTest {
                        "%TO.C,R1*%\n" +
                        "M02*";
 
-        GerberContext ctx = parseStart(input.replaceAll("\\n", ""));
+        GerberContext ctx = parseGerber(input.replaceAll("\\n", ""));
         assertNotNull(ctx);
     }
 }

@@ -3,7 +3,6 @@ package com.varnernet.gerb4j;
 import org.junit.Test;
 import org.parboiled.Parboiled;
 import org.parboiled.parserunners.ReportingParseRunner;
-import org.parboiled.support.ParseTreeUtils;
 import org.parboiled.support.ParsingResult;
 
 import com.varnernet.gerb4j.render.BlockOperation;
@@ -20,16 +19,7 @@ import static org.junit.Assert.*;
  * {@code Block()} parser rule must include {@code SRStatement()} as an
  * alternative for nested SR to parse correctly.</p>
  */
-public class NestedSRTest {
-
-    private GerberContext parseGerber(String input) {
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result = new ReportingParseRunner<>(parser.Start()).run(input);
-        String tree = ParseTreeUtils.printNodeTree(result);
-        System.err.println(tree);
-        assertTrue("Gerber input should parse successfully", result.matched);
-        return (GerberContext) result.resultValue;
-    }
+public class NestedSRTest extends GerberParserTestBase {
 
     /**
      * An SR block nested inside an AB block should parse without error.

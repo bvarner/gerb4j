@@ -57,7 +57,10 @@ public class VectorLineMacroPrimitiveTest {
 
     private boolean isBlack(int x, int y) {
         int rgb = image.getRGB(x, y);
-        return (rgb & 0xFFFFFF) == 0x000000;
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >>  8) & 0xFF;
+        int b =  rgb        & 0xFF;
+        return (int)(0.299 * r + 0.587 * g + 0.114 * b) < 128;
     }
 
     // ── tests ─────────────────────────────────────────────────────────────────

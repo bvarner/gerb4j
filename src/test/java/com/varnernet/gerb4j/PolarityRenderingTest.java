@@ -15,6 +15,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import com.varnernet.gerb4j.render.Graphics2DTarget;
+import com.varnernet.gerb4j.render.RendererTestUtils;
 
 /**
  * Unit tests for polarity (flashing) rendering behavior.
@@ -46,7 +47,7 @@ public class PolarityRenderingTest {
     public void testDarkPolarityRendering() throws IOException {
         int width = 400;
         int height = 400;
-        BufferedImage image = createWhiteCanvas(width, height);
+        BufferedImage image = RendererTestUtils.createWhiteImage(width, height);
         Graphics2D g2d = image.createGraphics();
         
         Graphics2DTarget target = new Graphics2DTarget(
@@ -93,7 +94,7 @@ public class PolarityRenderingTest {
     public void testClearPolarityRendering() throws IOException {
         int width = 400;
         int height = 400;
-        BufferedImage image = createWhiteCanvas(width, height);
+        BufferedImage image = RendererTestUtils.createWhiteImage(width, height);
         Graphics2D g2d = image.createGraphics();
         
         // First, fill the canvas with a dark area
@@ -144,7 +145,7 @@ public class PolarityRenderingTest {
     public void testRegionPolarityDark() throws IOException {
         int width = 400;
         int height = 400;
-        BufferedImage image = createWhiteCanvas(width, height);
+        BufferedImage image = RendererTestUtils.createWhiteImage(width, height);
         Graphics2D g2d = image.createGraphics();
         
         Graphics2DTarget target = new Graphics2DTarget(
@@ -193,7 +194,7 @@ public class PolarityRenderingTest {
     public void testRegionPolarityClear() throws IOException {
         int width = 400;
         int height = 400;
-        BufferedImage image = createWhiteCanvas(width, height);
+        BufferedImage image = RendererTestUtils.createWhiteImage(width, height);
         Graphics2D g2d = image.createGraphics();
         
         // Fill with dark background first
@@ -249,7 +250,7 @@ public class PolarityRenderingTest {
     public void testMixedPolarityRendering() throws IOException {
         int width = 500;
         int height = 500;
-        BufferedImage image = createWhiteCanvas(width, height);
+        BufferedImage image = RendererTestUtils.createWhiteImage(width, height);
         Graphics2D g2d = image.createGraphics();
         
         Graphics2DTarget target = new Graphics2DTarget(
@@ -307,17 +308,5 @@ public class PolarityRenderingTest {
         
         // Save for visual inspection
         ImageIO.write(image, "PNG", new File(OUTPUT_DIR, "mixed_polarity_test.png"));
-    }
-    
-    /**
-     * Helper method to create a white canvas (represents unexposed/clear substrate).
-     */
-    private BufferedImage createWhiteCanvas(int width, int height) {
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = image.createGraphics();
-        g.setColor(Color.WHITE);
-        g.fillRect(0, 0, width, height);
-        g.dispose();
-        return image;
     }
 }

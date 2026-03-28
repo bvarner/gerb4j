@@ -3,7 +3,6 @@ package com.varnernet.gerb4j;
 import org.junit.Test;
 import org.parboiled.Parboiled;
 import org.parboiled.parserunners.ReportingParseRunner;
-import org.parboiled.support.ParseTreeUtils;
 import org.parboiled.support.ParsingResult;
 
 import java.util.List;
@@ -20,16 +19,7 @@ import static org.junit.Assert.*;
  *
  * <p>Reference: Ucamco Gerber Format Specification §5.</p>
  */
-public class AttributeTest {
-
-    private GerberContext parseGerber(String input) {
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result = new ReportingParseRunner<>(parser.Start()).run(input);
-        String tree = ParseTreeUtils.printNodeTree(result);
-        System.err.println(tree);
-        assertTrue("Gerber input should parse successfully", result.matched);
-        return (GerberContext) result.resultValue;
-    }
+public class AttributeTest extends GerberParserTestBase {
 
     // ── GerberContext attribute dictionary tests (no parsing) ─────────────────
 

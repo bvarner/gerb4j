@@ -17,17 +17,7 @@ import static org.junit.Assert.*;
  * Integration tests for rendering complete Gerber files.
  * Tests full parse-to-render pipeline with actual Gerber content.
  */
-public class GerberRenderingIntegrationTest {
-    
-    private GerberContext parseGerber(String content) {
-        // Remove whitespace to allow multi-line Gerber content to be parsed
-        content = content.replaceAll("\\s+", "");
-        
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result = new ReportingParseRunner<>(parser.Start()).run(content);
-        assertTrue("Parse should succeed", result.matched);
-        return (GerberContext) result.resultValue;
-    }
+public class GerberRenderingIntegrationTest extends GerberParserTestBase {
     
     private BufferedImage renderToImage(GerberContext context, int width, int height) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
@@ -48,9 +38,15 @@ public class GerberRenderingIntegrationTest {
         int count = 0;
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                if ((image.getRGB(x, y) & 0xFF) == 0) { // Black has RGB(0,0,0)
-                    count++;
-                }
+                int rgb = image.getRGB(x, y);
+                int r = (rgb >> 16) & 0xFF;
+                int g = (rgb >>  8) & 0xFF;
+                int b =  rgb        & 0xFF;
+                // Use permissive threshold (<250) so that sub-pixel anti-aliased
+                // shapes (which produce grey pixels at luminance ~200-230) are
+                // still counted as "drawn".  Background white pixels have
+                // luminance 255 and are never counted.
+                if ((int)(0.299 * r + 0.587 * g + 0.114 * b) < 250) count++;
             }
         }
         return count;

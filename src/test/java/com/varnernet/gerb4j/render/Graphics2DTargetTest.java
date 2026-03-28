@@ -5,8 +5,6 @@ import java.awt.image.BufferedImage;
 import java.awt.geom.Point2D;
 import java.awt.geom.Ellipse2D;
 
-import org.junit.Before;
-import org.junit.After;
 import org.junit.Test;
 
 import com.varnernet.gerb4j.Mirror;
@@ -18,43 +16,14 @@ import static org.junit.Assert.*;
  * Unit tests for Graphics2DTarget rendering methods.
  * Tests individual rendering operations at pixel level.
  */
-public class Graphics2DTargetTest {
-    
-    private BufferedImage testImage;
-    private Graphics2D g2d;
-    private Graphics2DTarget target;
-    
-    @Before
-    public void setUp() {
-        // Create 200x200 white image for testing
-        testImage = new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);
-        g2d = testImage.createGraphics();
-        g2d.setColor(Color.WHITE);
-        g2d.fillRect(0, 0, 200, 200);
-        
-        // Create target with scale 1.0 (Gerber units = pixels)
-        target = new Graphics2DTarget(g2d, 1.0, Color.BLACK, Color.WHITE);
-    }
-    
-    @After
-    public void tearDown() {
-        // Dispose graphics context
-        if (g2d != null) {
-            g2d.dispose();
-            g2d = null;
-        }
-    }
-    
-    /**
-     * Helper to ensure Graphics2D changes are flushed to the BufferedImage.
-     * Must be called after drawing and before checking pixels.
-     */
-    private void flushGraphics() {
-        if (g2d != null) {
-            g2d.dispose();
-            g2d = null;
-        }
-    }
+public class Graphics2DTargetTest extends RendererTestBase {
+
+    /** Use a 200×200 canvas for this test class. */
+    @Override
+    protected int imageWidth() { return 200; }
+
+    @Override
+    protected int imageHeight() { return 200; }
     
     // ===== Circle Tests =====
     
@@ -105,26 +74,18 @@ public class Graphics2DTargetTest {
     @Test
     public void testDrawCircle_EdgePixelsBlack() {
         // Circle: center (100,100), diameter 15, radius 7.5
-        // Bounds: (92.5, 92.5) to (107.5, 107.5)
-        // Integer pixel coverage: approximately pixels 93-107
+        // Sample points at distance ~5 from centre — clearly interior, not on the AA fringe.
         target.drawCircle(new Point2D.Double(100, 100), 15, 0.0, Polarity.DARK);
-        
-        // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
-        
-        // Check pixels at interior edge (not boundary pixels)
-        // These are at approximately radius distance from center, but inside the filled area
-        int rightEdgeColor = testImage.getRGB(107, 100);
-        assertEquals("Right edge (interior) should be black", Color.BLACK.getRGB(), rightEdgeColor);
-        
-        int topEdgeColor = testImage.getRGB(100, 93);
-        assertEquals("Top edge (interior) should be black", Color.BLACK.getRGB(), topEdgeColor);
-        
-        int leftEdgeColor = testImage.getRGB(93, 100);
-        assertEquals("Left edge (interior) should be black", Color.BLACK.getRGB(), leftEdgeColor);
-        
-        int bottomEdgeColor = testImage.getRGB(100, 107);
-        assertEquals("Bottom edge (interior) should be black", Color.BLACK.getRGB(), bottomEdgeColor);
+
+        // (105,100): 5 px right of centre  — solidly inside
+        assertTrue("Right interior (105,100) should be black", isBlack(105, 100));
+        // (100,95):  5 px above centre     — solidly inside
+        assertTrue("Top interior (100,95) should be black",   isBlack(100, 95));
+        // (95,100):  5 px left of centre   — solidly inside
+        assertTrue("Left interior (95,100) should be black",  isBlack(95, 100));
+        // (100,105): 5 px below centre     — solidly inside
+        assertTrue("Bottom interior (100,105) should be black", isBlack(100, 105));
     }
     
     @Test
@@ -248,12 +209,15 @@ public class Graphics2DTargetTest {
         target.drawObround(new Point2D.Double(100, 100), 60, 20, 0.0, Polarity.DARK);
         flushGraphics();
 
-        // (77,90): outside left semicircle cap — MUST be white (clear)
-        // Distance from left-cap-centre (80,100) = sqrt(9+100) ≈ 10.44 > 10 → outside
+        // (73,90): pixel centre (73.5,90.5) is 11.51 px from the left-cap
+        // centre (80,100) — safely outside the radius-10 arc and beyond the
+        // AA fringe.  With the buggy arc=10 implementation the pixel falls
+        // inside the smaller arc (distance 4.9 from (75,95)) and is BLACK;
+        // with the correct arc=20 implementation it is outside → WHITE.
         assertFalse(
-            "Pixel (77,90) should be WHITE: it is outside the left semicircular end cap. " +
+            "Pixel (73,90) should be WHITE: it is outside the left semicircular end cap. " +
             "Bug: cornerRadius was min(w,h)/2 instead of min(w,h).",
-            isBlack(77, 90));
+            isBlack(73, 90));
 
         // (82,90): inside the flat rectangular middle section (x: 80–120, y: 90–110)
         // should be BLACK regardless of the corner-radius fix
@@ -346,7 +310,11 @@ public class Graphics2DTargetTest {
     // ===== Helper Methods =====
     
     private boolean isBlack(int x, int y) {
-        return testImage.getRGB(x, y) == Color.BLACK.getRGB();
+        int rgb = testImage.getRGB(x, y);
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >>  8) & 0xFF;
+        int b =  rgb        & 0xFF;
+        return (int)(0.299 * r + 0.587 * g + 0.114 * b) < 128;
     }
     
     // ===== Sanity Check: Direct Graphics2D Test =====

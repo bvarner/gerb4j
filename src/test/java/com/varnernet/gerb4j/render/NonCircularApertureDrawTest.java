@@ -5,8 +5,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 
-import org.junit.Before;
-import org.junit.After;
 import org.junit.Test;
 
 import com.varnernet.gerb4j.CircleAperture;
@@ -27,36 +25,14 @@ import static org.junit.Assert.*;
  *   <li>Rectangle aperture D01 draws have the correct width</li>
  * </ul>
  */
-public class NonCircularApertureDrawTest {
+public class NonCircularApertureDrawTest extends RendererTestBase {
 
-    private BufferedImage testImage;
-    private Graphics2D g2d;
-    private Graphics2DTarget target;
+    /** Use a 200×200 canvas for this test class. */
+    @Override
+    protected int imageWidth() { return 200; }
 
-    @Before
-    public void setUp() {
-        testImage = new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);
-        g2d = testImage.createGraphics();
-        g2d.setColor(Color.WHITE);
-        g2d.fillRect(0, 0, 200, 200);
-
-        target = new Graphics2DTarget(g2d, 1.0, Color.BLACK, Color.WHITE);
-    }
-
-    @After
-    public void tearDown() {
-        if (g2d != null) {
-            g2d.dispose();
-            g2d = null;
-        }
-    }
-
-    private void flushGraphics() {
-        if (g2d != null) {
-            g2d.dispose();
-            g2d = null;
-        }
-    }
+    @Override
+    protected int imageHeight() { return 200; }
 
     // ── Aperture stroke width tests ──────────────────────────────────────────
 

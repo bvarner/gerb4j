@@ -11,14 +11,7 @@ import static org.junit.Assert.*;
  * Tests for deprecated Gerber commands (§8) that must be accepted
  * for backward compatibility with legacy (pre-X2) files.
  */
-public class DeprecatedCommandsTest {
-
-    private GerberContext parseGerber(String input) {
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result = new ReportingParseRunner<>(parser.Start()).run(input);
-        assertTrue("Gerber input should parse successfully: " + input, result.matched);
-        return (GerberContext) result.resultValue;
-    }
+public class DeprecatedCommandsTest extends GerberParserTestBase {
 
     // ── G54 — legacy select-aperture prefix ──────────────────────────────────
 

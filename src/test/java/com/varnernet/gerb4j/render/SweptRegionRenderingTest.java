@@ -6,8 +6,6 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 
-import org.junit.Before;
-import org.junit.After;
 import org.junit.Test;
 
 import com.varnernet.gerb4j.CircleAperture;
@@ -25,35 +23,7 @@ import static org.junit.Assert.*;
  * the aperture cross-section and the line segment — the "fully correct
  * solution" described in SPEC_COMPLIANCE.md §2.3.</p>
  */
-public class SweptRegionRenderingTest {
-
-    private BufferedImage testImage;
-    private Graphics2D g2d;
-    private Graphics2DTarget target;
-
-    @Before
-    public void setUp() {
-        testImage = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
-        g2d = testImage.createGraphics();
-        g2d.setColor(Color.WHITE);
-        g2d.fillRect(0, 0, 300, 300);
-        target = new Graphics2DTarget(g2d, 1.0, Color.BLACK, Color.WHITE);
-    }
-
-    @After
-    public void tearDown() {
-        if (g2d != null) {
-            g2d.dispose();
-            g2d = null;
-        }
-    }
-
-    private void flushGraphics() {
-        if (g2d != null) {
-            g2d.dispose();
-            g2d = null;
-        }
-    }
+public class SweptRegionRenderingTest extends RendererTestBase {
 
     // ── getApertureShape() ──────────────────────────────────────────────────
 
@@ -364,9 +334,9 @@ public class SweptRegionRenderingTest {
         assertEquals("Centre should be black",
                 Color.BLACK.getRGB(), testImage.getRGB(150, 150));
 
-        // Round cap extends beyond endpoint
-        assertEquals("Round cap should extend 9px past endpoint",
-                Color.BLACK.getRGB(), testImage.getRGB(259, 150));
+        // Round cap extends beyond endpoint; sample 7px past (well inside the cap)
+        assertEquals("Round cap should extend past endpoint",
+                Color.BLACK.getRGB(), testImage.getRGB(257, 150));
     }
 }
 

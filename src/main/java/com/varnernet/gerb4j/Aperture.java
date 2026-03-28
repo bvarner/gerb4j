@@ -2,6 +2,7 @@ package com.varnernet.gerb4j;
 
 import java.awt.BasicStroke;
 import java.awt.Shape;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.Collections;
@@ -138,6 +139,56 @@ public abstract class Aperture {
      */
     public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
         // Default: nothing rendered (e.g. BlockAperture handled by the orchestrator)
+    }
+
+    /**
+     * Render this aperture as a flash (D03), additionally supplying the aperture
+     * transformation from the enclosing drawing operation.
+     *
+     * <p>For most aperture types this simply delegates to
+     * {@link #render(Point2D, GerberOutputTarget, Polarity)}.
+     * {@link BlockAperture} overrides this to recursively render its child
+     * operations through the injected {@code BlockRenderer} callback, passing
+     * the {@code transform} so that block-aperture LM/LR/LS are honoured.</p>
+     *
+     * @param flashPoint The world-space position at which the aperture origin is placed.
+     * @param target     The output target that receives the drawing calls.
+     * @param polarity   The effective polarity (DARK or CLEAR).
+     * @param transform  The aperture transform recorded with the flash operation.
+     */
+    public void renderFlash(Point2D flashPoint, GerberOutputTarget target,
+                            Polarity polarity, ApertureTransform transform) {
+        render(flashPoint, target, polarity);
+    }
+
+    /**
+     * Expand {@code extents} to encompass this aperture when flashed at
+     * ({@code x}, {@code y}) with the given block transform.
+     *
+     * <p>The default implementation translates {@link #getBounds()} by the flash
+     * point.  When {@link #getBounds()} returns {@code null} the flash point
+     * itself is used as a zero-size extent.
+     * {@link BlockAperture} overrides this to recurse into its child operations
+     * via the injected {@code BoundsExpander} callback.</p>
+     *
+     * @param x         Flash X in world coordinates.
+     * @param y         Flash Y in world coordinates.
+     * @param transform Block-level affine transform already applied to produce ({@code x},{@code y}).
+     * @param extents   Running [minX, maxX, minY, maxY] array updated in place.
+     */
+    public void expandFlashBounds(double x, double y, AffineTransform transform, double[] extents) {
+        Rectangle2D localBounds = getBounds();
+        if (localBounds != null) {
+            extents[0] = Math.min(extents[0], x + localBounds.getMinX());
+            extents[1] = Math.max(extents[1], x + localBounds.getMaxX());
+            extents[2] = Math.min(extents[2], y + localBounds.getMinY());
+            extents[3] = Math.max(extents[3], y + localBounds.getMaxY());
+        } else {
+            extents[0] = Math.min(extents[0], x);
+            extents[1] = Math.max(extents[1], x);
+            extents[2] = Math.min(extents[2], y);
+            extents[3] = Math.max(extents[3], y);
+        }
     }
 
     /**

@@ -327,6 +327,10 @@ public class GerberContext {
 
     public void addAperture(final String apertureId, final Aperture aperture) {
         apertureDictionary.put(apertureId, aperture);
+        if (aperture instanceof BlockAperture ba) {
+            ba.setBlockRenderer(this::renderItems);
+            ba.setBoundsExpander(this::expandBounds);
+        }
     }
 
     public int getApertureCount() { return apertureDictionary.size(); }
@@ -483,87 +487,78 @@ public class GerberContext {
         Point2D.Double penPos = null;
 
         for (GerberOperation item : items) {
-            if (item instanceof DrawingOperation) {
-                DrawingOperation op = (DrawingOperation) item;
-                if (op.getPoint() == null) continue;
+            switch (item) {
+                case DrawingOperation op -> {
+                    if (op.getPoint() == null) continue;
 
-                Point2D transformed = new Point2D.Double();
-                blockTransform.transform(op.getPoint(), transformed);
-                double x = transformed.getX() + dx;
-                double y = transformed.getY() + dy;
+                    Point2D transformed = new Point2D.Double();
+                    blockTransform.transform(op.getPoint(), transformed);
+                    double x = transformed.getX() + dx;
+                    double y = transformed.getY() + dy;
 
-                Aperture aperture = getAperture(op.getApertureId());
+                    Aperture aperture = getAperture(op.getApertureId());
 
-                if (op.getType() == DrawingOperation.Type.FLASH) {
-                    if (aperture instanceof BlockAperture) {
-                        AffineTransform inner = op.getApertureTransform().toAffineTransform();
-                        expandBounds(((BlockAperture) aperture).getOperations(), x, y, inner, extents);
-                    } else {
-                        Rectangle2D localBounds = aperture != null ? aperture.getBounds() : null;
-                        if (localBounds != null) {
-                            extents[0] = Math.min(extents[0], x + localBounds.getMinX());
-                            extents[1] = Math.max(extents[1], x + localBounds.getMaxX());
-                            extents[2] = Math.min(extents[2], y + localBounds.getMinY());
-                            extents[3] = Math.max(extents[3], y + localBounds.getMaxY());
+                    if (op.getType() == DrawingOperation.Type.FLASH) {
+                        if (aperture != null) {
+                            aperture.expandFlashBounds(x, y,
+                                    op.getApertureTransform().toAffineTransform(), extents);
                         } else {
                             expandPointExtent(x, y, 0, extents);
                         }
+                        penPos = new Point2D.Double(x, y);
+                        continue;
                     }
+
+                    double strokeRadius = (aperture != null) ? aperture.getStrokeWidth() / 2.0 : 0.0;
+
+                    if (op.getType() == DrawingOperation.Type.DRAW
+                            && op.getInterpolationPoint() != null && penPos != null) {
+                        Point2D transformedInterp = new Point2D.Double();
+                        blockTransform.deltaTransform(op.getInterpolationPoint(), transformedInterp);
+                        ArcGeometry arc = new ArcGeometry(penPos, new Point2D.Double(x, y),
+                                                          transformedInterp, op.isClockwise(), op.getQuadrantMode());
+                        arc.expandBounds(strokeRadius, extents);
+                    } else if (op.getType() == DrawingOperation.Type.DRAW) {
+                        expandPointExtent(x, y, strokeRadius, extents);
+                        if (penPos != null) {
+                            expandPointExtent(penPos.x, penPos.y, strokeRadius, extents);
+                        }
+                    }
+
                     penPos = new Point2D.Double(x, y);
-                    continue;
                 }
-
-                double strokeRadius = (aperture != null) ? aperture.getStrokeWidth() / 2.0 : 0.0;
-
-                if (op.getType() == DrawingOperation.Type.DRAW
-                        && op.getInterpolationPoint() != null && penPos != null) {
-                    Point2D transformedInterp = new Point2D.Double();
-                    blockTransform.deltaTransform(op.getInterpolationPoint(), transformedInterp);
-                    ArcGeometry arc = new ArcGeometry(penPos, new Point2D.Double(x, y),
-                                                      transformedInterp, op.isClockwise(), op.getQuadrantMode());
-                    arc.expandBounds(strokeRadius, extents);
-                } else if (op.getType() == DrawingOperation.Type.DRAW) {
-                    expandPointExtent(x, y, strokeRadius, extents);
-                    if (penPos != null) {
-                        expandPointExtent(penPos.x, penPos.y, strokeRadius, extents);
+                case RegionPath region -> {
+                    AffineTransform combined = new AffineTransform();
+                    combined.translate(dx, dy);
+                    combined.concatenate(blockTransform);
+                    PathIterator pi = region.getPath().getPathIterator(combined);
+                    double[] coords = new double[6];
+                    while (!pi.isDone()) {
+                        int type = pi.currentSegment(coords);
+                        if (type != PathIterator.SEG_CLOSE) {
+                            extents[0] = Math.min(extents[0], coords[0]);
+                            extents[1] = Math.max(extents[1], coords[0]);
+                            extents[2] = Math.min(extents[2], coords[1]);
+                            extents[3] = Math.max(extents[3], coords[1]);
+                        }
+                        pi.next();
                     }
+                    penPos = null;
                 }
-
-                penPos = new Point2D.Double(x, y);
-
-            } else if (item instanceof RegionPath) {
-                RegionPath region = (RegionPath) item;
-                AffineTransform combined = new AffineTransform();
-                combined.translate(dx, dy);
-                combined.concatenate(blockTransform);
-                PathIterator pi = region.getPath().getPathIterator(combined);
-                double[] coords = new double[6];
-                while (!pi.isDone()) {
-                    int type = pi.currentSegment(coords);
-                    if (type != PathIterator.SEG_CLOSE) {
-                        extents[0] = Math.min(extents[0], coords[0]);
-                        extents[1] = Math.max(extents[1], coords[0]);
-                        extents[2] = Math.min(extents[2], coords[1]);
-                        extents[3] = Math.max(extents[3], coords[1]);
+                case BlockOperation block -> {
+                    int rX = block.getRepeatX() != null ? block.getRepeatX() : 1;
+                    int rY = block.getRepeatY() != null ? block.getRepeatY() : 1;
+                    double stepI = block.getOffsetI() != null ? block.getOffsetI() : 0;
+                    double stepJ = block.getOffsetJ() != null ? block.getOffsetJ() : 0;
+                    for (int iy = 0; iy < rY; iy++) {
+                        for (int ix = 0; ix < rX; ix++) {
+                            expandBounds(block.getOperations(),
+                                         dx + ix * stepI, dy + iy * stepJ,
+                                         blockTransform, extents);
+                        }
                     }
-                    pi.next();
+                    penPos = null;
                 }
-                penPos = null;
-
-            } else if (item instanceof BlockOperation) {
-                BlockOperation block = (BlockOperation) item;
-                int rX = block.getRepeatX() != null ? block.getRepeatX() : 1;
-                int rY = block.getRepeatY() != null ? block.getRepeatY() : 1;
-                double stepI = block.getOffsetI() != null ? block.getOffsetI() : 0;
-                double stepJ = block.getOffsetJ() != null ? block.getOffsetJ() : 0;
-                for (int iy = 0; iy < rY; iy++) {
-                    for (int ix = 0; ix < rX; ix++) {
-                        expandBounds(block.getOperations(),
-                                     dx + ix * stepI, dy + iy * stepJ,
-                                     blockTransform, extents);
-                    }
-                }
-                penPos = null;
             }
         }
     }
@@ -645,88 +640,82 @@ public class GerberContext {
 
         for (GerberOperation item : allItems) {
 
-            if (item instanceof RegionPath) {
-                flushPath(currentPath, lastApertureId, currentPathPol, target);
-                currentPath    = new Path2D.Double();
-                lastApertureId = null;
-
-                RegionPath region = (RegionPath) item;
-                target.setTransformation(region.getRotation(), region.getScaling(),
-                                         region.getMirroring());
-                target.drawRegion(region.getPath(), region.getPolarity());
-                continue;
-            }
-
-            if (!(item instanceof DrawingOperation)) continue;
-            DrawingOperation op = (DrawingOperation) item;
-
-            if (op.getApertureId() == null) {
-                LOG.warning("Drawing operation with no aperture selected (Dnn not issued) — skipping.");
-                continue;
-            }
-            Aperture aperture = getAperture(op.getApertureId());
-            if (aperture == null) {
-                LOG.warning("Aperture D" + op.getApertureId() + " referenced but never defined — skipping.");
-                continue;
-            }
-
-            Point2D rawPoint = op.getPoint();
-            if (rawPoint == null) continue;
-            Point2D point = new Point2D.Double(rawPoint.getX(), rawPoint.getY());
-
-            target.setTransformation(op.getRotation(), op.getScaling(), op.getMirroring());
-
-            switch (op.getType()) {
-
-                case FLASH:
+            switch (item) {
+                case RegionPath region -> {
                     flushPath(currentPath, lastApertureId, currentPathPol, target);
                     currentPath    = new Path2D.Double();
                     lastApertureId = null;
 
-                    if (aperture instanceof BlockAperture) {
-                        BlockAperture block = (BlockAperture) aperture;
-                        renderItems(block.getOperations(), point.getX(), point.getY(),
-                                    target, op.getApertureTransform());
-                    } else {
-                        // Each aperture now knows how to render itself (OCP)
-                        aperture.render(point, target, op.getPolarity());
+                    target.setTransformation(region.getRotation(), region.getScaling(),
+                                             region.getMirroring());
+                    target.drawRegion(region.getPath(), region.getPolarity());
+                }
+                case BlockOperation ignored ->
+                    throw new IllegalStateException(
+                        "BlockOperation should have been flattened before rendering");
+                case DrawingOperation op -> {
+                    if (op.getApertureId() == null) {
+                        LOG.warning("Drawing operation with no aperture selected (Dnn not issued) — skipping.");
+                        continue;
                     }
-                    renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
-                    break;
-
-                case DRAW:
-                    if (op.getInterpolationPoint() != null) {
-                        flushPath(currentPath, lastApertureId, currentPathPol, target);
-                        currentPath    = new Path2D.Double();
-                        lastApertureId = null;
-
-                        target.drawArc(
-                            new Point2D.Double(renderCurrentPt.getX(), renderCurrentPt.getY()),
-                            point, op.getInterpolationPoint(), aperture,
-                            op.getPolarity(), op.isClockwise(), op.getQuadrantMode());
-                        renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
-                    } else {
-                        if (currentPath.getCurrentPoint() == null) {
-                            currentPath.moveTo(renderCurrentPt.getX(), renderCurrentPt.getY());
-                            currentPathPol = op.getPolarity();
-                        }
-                        currentPath.lineTo(point.getX(), point.getY());
-                        renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
-                        lastApertureId  = op.getApertureId();
+                    Aperture aperture = getAperture(op.getApertureId());
+                    if (aperture == null) {
+                        LOG.warning("Aperture D" + op.getApertureId() + " referenced but never defined — skipping.");
+                        continue;
                     }
-                    break;
 
-                case MOVE:
-                    flushPath(currentPath, lastApertureId, currentPathPol, target);
-                    currentPath = new Path2D.Double();
-                    currentPath.moveTo(point.getX(), point.getY());
-                    currentPathPol  = op.getPolarity();
-                    renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
-                    lastApertureId  = op.getApertureId();
-                    break;
+                    Point2D rawPoint = op.getPoint();
+                    if (rawPoint == null) continue;
+                    Point2D point = new Point2D.Double(rawPoint.getX(), rawPoint.getY());
+
+                    target.setTransformation(op.getRotation(), op.getScaling(), op.getMirroring());
+
+                    switch (op.getType()) {
+
+                        case FLASH:
+                            flushPath(currentPath, lastApertureId, currentPathPol, target);
+                            currentPath    = new Path2D.Double();
+                            lastApertureId = null;
+
+                            aperture.renderFlash(point, target, op.getPolarity(),
+                                                 op.getApertureTransform());
+                            renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
+                            break;
+
+                        case DRAW:
+                            if (op.getInterpolationPoint() != null) {
+                                flushPath(currentPath, lastApertureId, currentPathPol, target);
+                                currentPath    = new Path2D.Double();
+                                lastApertureId = null;
+
+                                target.drawArc(
+                                    new Point2D.Double(renderCurrentPt.getX(), renderCurrentPt.getY()),
+                                    point, op.getInterpolationPoint(), aperture,
+                                    op.getPolarity(), op.isClockwise(), op.getQuadrantMode());
+                                renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
+                            } else {
+                                if (currentPath.getCurrentPoint() == null) {
+                                    currentPath.moveTo(renderCurrentPt.getX(), renderCurrentPt.getY());
+                                    currentPathPol = op.getPolarity();
+                                }
+                                currentPath.lineTo(point.getX(), point.getY());
+                                renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
+                                lastApertureId  = op.getApertureId();
+                            }
+                            break;
+
+                        case MOVE:
+                            flushPath(currentPath, lastApertureId, currentPathPol, target);
+                            currentPath = new Path2D.Double();
+                            currentPath.moveTo(point.getX(), point.getY());
+                            currentPathPol  = op.getPolarity();
+                            renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
+                            lastApertureId  = op.getApertureId();
+                            break;
+                    }
+                }
             }
         }
-
         flushPath(currentPath, lastApertureId, currentPathPol, target);
         target.clearTransformation();
     }
@@ -750,52 +739,53 @@ public class GerberContext {
                                   double baseDx, double baseDy,
                                   AffineTransform blockTransform, boolean flipArcDir) {
         for (GerberOperation obj : source) {
-            if (obj instanceof DrawingOperation) {
-                DrawingOperation op = (DrawingOperation) obj;
-                Point2D orig = op.getPoint();
-                if (orig != null) {
-                    Point2D transformed = new Point2D.Double();
-                    blockTransform.transform(orig, transformed);
+            switch (obj) {
+                case DrawingOperation op -> {
+                    Point2D orig = op.getPoint();
+                    if (orig != null) {
+                        Point2D transformed = new Point2D.Double();
+                        blockTransform.transform(orig, transformed);
 
-                    Point2D interpPoint = op.getInterpolationPoint();
-                    Point2D transformedInterp = null;
-                    if (interpPoint != null) {
-                        transformedInterp = new Point2D.Double();
-                        blockTransform.deltaTransform(interpPoint, transformedInterp);
+                        Point2D interpPoint = op.getInterpolationPoint();
+                        Point2D transformedInterp = null;
+                        if (interpPoint != null) {
+                            transformedInterp = new Point2D.Double();
+                            blockTransform.deltaTransform(interpPoint, transformedInterp);
+                        }
+
+                        boolean clockwise = op.isClockwise();
+                        if (flipArcDir && op.getType() == DrawingOperation.Type.DRAW
+                                && interpPoint != null) {
+                            clockwise = !clockwise;
+                        }
+
+                        result.add(new DrawingOperation(
+                            op.getType(), op.getApertureId(),
+                            new Point2D.Double(transformed.getX() + baseDx,
+                                               transformed.getY() + baseDy),
+                            op.getPolarity(), op.getApertureTransform(),
+                            transformedInterp, clockwise, op.getQuadrantMode()));
                     }
-
-                    boolean clockwise = op.isClockwise();
-                    if (flipArcDir && op.getType() == DrawingOperation.Type.DRAW
-                            && interpPoint != null) {
-                        clockwise = !clockwise;
-                    }
-
-                    result.add(new DrawingOperation(
-                        op.getType(), op.getApertureId(),
-                        new Point2D.Double(transformed.getX() + baseDx,
-                                           transformed.getY() + baseDy),
-                        op.getPolarity(), op.getApertureTransform(),
-                        transformedInterp, clockwise, op.getQuadrantMode()));
                 }
-            } else if (obj instanceof RegionPath) {
-                RegionPath rp = (RegionPath) obj;
-                AffineTransform combined = new AffineTransform();
-                combined.translate(baseDx, baseDy);
-                combined.concatenate(blockTransform);
-                Path2D.Double transformedPath = new Path2D.Double(rp.getPath(), combined);
-                result.add(new RegionPath(transformedPath, rp.getPolarity(),
-                                          rp.getApertureTransform()));
-            } else if (obj instanceof BlockOperation) {
-                BlockOperation block = (BlockOperation) obj;
-                int rX = block.getRepeatX() != null ? block.getRepeatX() : 1;
-                int rY = block.getRepeatY() != null ? block.getRepeatY() : 1;
-                double stepI = block.getOffsetI() != null ? block.getOffsetI() : 0;
-                double stepJ = block.getOffsetJ() != null ? block.getOffsetJ() : 0;
-                for (int y = 0; y < rY; y++) {
-                    for (int x = 0; x < rX; x++) {
-                        flattenTopLevel(block.getOperations(), result,
-                            baseDx + x * stepI, baseDy + y * stepJ,
-                            blockTransform, flipArcDir);
+                case RegionPath rp -> {
+                    AffineTransform combined = new AffineTransform();
+                    combined.translate(baseDx, baseDy);
+                    combined.concatenate(blockTransform);
+                    Path2D.Double transformedPath = new Path2D.Double(rp.getPath(), combined);
+                    result.add(new RegionPath(transformedPath, rp.getPolarity(),
+                                              rp.getApertureTransform()));
+                }
+                case BlockOperation block -> {
+                    int rX = block.getRepeatX() != null ? block.getRepeatX() : 1;
+                    int rY = block.getRepeatY() != null ? block.getRepeatY() : 1;
+                    double stepI = block.getOffsetI() != null ? block.getOffsetI() : 0;
+                    double stepJ = block.getOffsetJ() != null ? block.getOffsetJ() : 0;
+                    for (int y = 0; y < rY; y++) {
+                        for (int x = 0; x < rX; x++) {
+                            flattenTopLevel(block.getOperations(), result,
+                                baseDx + x * stepI, baseDy + y * stepJ,
+                                blockTransform, flipArcDir);
+                        }
                     }
                 }
             }

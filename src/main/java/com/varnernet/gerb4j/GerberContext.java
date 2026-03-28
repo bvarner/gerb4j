@@ -463,6 +463,176 @@ public class GerberContext {
     /** Returns a defensive copy of all recorded regions. */
     public List<RegionPath> getRegions() { return new ArrayList<>(regions); }
 
+    // ── Standard file-attribute convenience accessors (§5.6) ──────────────────
+    //
+    // The Gerber X2/X3 spec defines well-known %TF attributes whose values are
+    // open-ended strings.  These helpers expose common lookups so a visualiser
+    // doesn't have to hard-code attribute key names and token-index arithmetic.
+    // All values are returned exactly as the file defined them — no enums.
+
+    /**
+     * Returns the file-function token list, or {@code null} if {@code %TF.FileFunction}
+     * was not present.
+     *
+     * <p>Examples of returned lists:</p>
+     * <ul>
+     *   <li>{@code ["Copper", "L1", "Top"]}</li>
+     *   <li>{@code ["Soldermask", "Top"]}</li>
+     *   <li>{@code ["Plated", "1", "8", "PTH"]}</li>
+     *   <li>{@code ["Profile", "NP"]}</li>
+     * </ul>
+     *
+     * @return unmodifiable token list, or {@code null}
+     */
+    public List<String> getFileFunction() {
+        List<String> v = fileAttributes.get(".FileFunction");
+        return v != null ? List.copyOf(v) : null;
+    }
+
+    /**
+     * Returns the primary file-function keyword (first token), or {@code null}.
+     *
+     * <p>Typical values: {@code "Copper"}, {@code "Soldermask"},
+     * {@code "Solderpaste"}, {@code "Legend"}, {@code "Plated"},
+     * {@code "NonPlated"}, {@code "Profile"}, {@code "Other"}, etc.</p>
+     */
+    public String getFileFunctionType() {
+        List<String> v = fileAttributes.get(".FileFunction");
+        return (v != null && !v.isEmpty()) ? v.getFirst() : null;
+    }
+
+    /**
+     * Returns the board-side token from the {@code %TF.FileFunction} attribute,
+     * or {@code null} if not present.
+     *
+     * <p>For copper layers the side is the third token
+     * ({@code ["Copper","L1","Top"]} → {@code "Top"}).
+     * For mask / paste / legend / etc. the side is the second token
+     * ({@code ["Soldermask","Top"]} → {@code "Top"}).
+     * Typical values: {@code "Top"}, {@code "Bot"}, {@code "Inr"}.</p>
+     */
+    public String getFileFunctionSide() {
+        List<String> v = fileAttributes.get(".FileFunction");
+        if (v == null || v.isEmpty()) return null;
+        String primary = v.getFirst();
+        // Copper: side is 3rd token (index 2)
+        if ("Copper".equalsIgnoreCase(primary)) {
+            return v.size() >= 3 ? v.get(2) : null;
+        }
+        // Everything else: side is 2nd token (index 1), if it looks like a side
+        if (v.size() >= 2) {
+            String candidate = v.get(1);
+            if ("Top".equalsIgnoreCase(candidate)
+                    || "Bot".equalsIgnoreCase(candidate)
+                    || "Inr".equalsIgnoreCase(candidate)
+                    || "Both".equalsIgnoreCase(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the copper layer number, or {@code null} if this is not a copper
+     * layer or the token is missing.
+     *
+     * <p>Parsed from the second token of
+     * {@code %TF.FileFunction,Copper,L<em>n</em>,…*%}.</p>
+     */
+    public Integer getCopperLayerNumber() {
+        List<String> v = fileAttributes.get(".FileFunction");
+        if (v == null || v.size() < 2) return null;
+        if (!"Copper".equalsIgnoreCase(v.getFirst())) return null;
+        String token = v.get(1);  // e.g. "L1", "L12"
+        if (token.length() > 1 && (token.charAt(0) == 'L' || token.charAt(0) == 'l')) {
+            try {
+                return Integer.parseInt(token.substring(1));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the file-polarity string, or {@code null} if
+     * {@code %TF.FilePolarity} was not present.
+     *
+     * <p>Typical values: {@code "Positive"}, {@code "Negative"}.</p>
+     */
+    public String getFilePolarity() {
+        List<String> v = fileAttributes.get(".FilePolarity");
+        return (v != null && !v.isEmpty()) ? v.getFirst() : null;
+    }
+
+    /**
+     * Returns the part-type string, or {@code null} if
+     * {@code %TF.Part} was not present.
+     *
+     * <p>Typical values: {@code "Single"}, {@code "Array"},
+     * {@code "FabricationPanel"}, {@code "Other"}.</p>
+     */
+    public String getPartType() {
+        List<String> v = fileAttributes.get(".Part");
+        return (v != null && !v.isEmpty()) ? v.getFirst() : null;
+    }
+
+    /**
+     * Returns the generation-software token list, or {@code null}.
+     *
+     * <p>Example: {@code ["KiCad", "Pcbnew", "6.0.0"]}.</p>
+     */
+    public List<String> getGenerationSoftware() {
+        List<String> v = fileAttributes.get(".GenerationSoftware");
+        return v != null ? List.copyOf(v) : null;
+    }
+
+    /**
+     * Returns the file creation-date string (ISO-8601), or {@code null}.
+     */
+    public String getCreationDate() {
+        List<String> v = fileAttributes.get(".CreationDate");
+        return (v != null && !v.isEmpty()) ? v.getFirst() : null;
+    }
+
+    /**
+     * Returns the project-ID token list, or {@code null}.
+     *
+     * <p>Example: {@code ["MyBoard", "{guid}", "rev1"]}.</p>
+     */
+    public List<String> getProjectId() {
+        List<String> v = fileAttributes.get(".ProjectId");
+        return v != null ? List.copyOf(v) : null;
+    }
+
+    /**
+     * Returns the MD5 checksum string, or {@code null}.
+     */
+    public String getMD5() {
+        List<String> v = fileAttributes.get(".MD5");
+        return (v != null && !v.isEmpty()) ? v.getFirst() : null;
+    }
+
+    /**
+     * Returns {@code true} if the {@code %TF.SameCoordinates} attribute is
+     * present, indicating that all layers in this job share the same
+     * coordinate origin and can be composited by simple overlay.
+     */
+    public boolean hasSameCoordinates() {
+        return fileAttributes.containsKey(".SameCoordinates");
+    }
+
+    /**
+     * Returns the same-coordinates identifier string, or {@code null}.
+     *
+     * <p>When present, all files sharing the same identifier value use the
+     * same coordinate system and can be overlaid directly.</p>
+     */
+    public String getSameCoordinatesId() {
+        List<String> v = fileAttributes.get(".SameCoordinates");
+        return (v != null && !v.isEmpty()) ? v.getFirst() : null;
+    }
+
     // ── Bounds computation ────────────────────────────────────────────────────
 
     /**

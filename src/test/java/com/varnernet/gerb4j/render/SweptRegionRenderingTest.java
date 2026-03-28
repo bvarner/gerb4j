@@ -271,7 +271,7 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         double[][] points = {
                 {0, 0}, {10, 0}, {10, 10}, {0, 10}
         };
-        Path2D.Double hull = Graphics2DTarget.convexHull(points);
+        Path2D.Double hull = AbstractGerberTarget.convexHull(points);
         assertNotNull(hull);
 
         // The hull should contain the interior point (5, 5)
@@ -293,7 +293,7 @@ public class SweptRegionRenderingTest extends RendererTestBase {
                 {-5, -3}, {5, -3}, {5, 3}, {-5, 3},
                 {15, -3}, {25, -3}, {25, 3}, {15, 3}
         };
-        Path2D.Double hull = Graphics2DTarget.convexHull(points);
+        Path2D.Double hull = AbstractGerberTarget.convexHull(points);
 
         assertTrue("(-4, 0) should be inside hull", hull.contains(-4, 0));
         assertTrue("(24, 0) should be inside hull", hull.contains(24, 0));
@@ -310,7 +310,7 @@ public class SweptRegionRenderingTest extends RendererTestBase {
                 {-5, -3}, {5, -3}, {5, 3}, {-5, 3},
                 {15, 17}, {25, 17}, {25, 23}, {15, 23}
         };
-        Path2D.Double hull = Graphics2DTarget.convexHull(points);
+        Path2D.Double hull = AbstractGerberTarget.convexHull(points);
 
         // Points on the diagonal should be inside
         assertTrue("(10, 10) should be inside hull", hull.contains(10, 10));

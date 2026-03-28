@@ -585,6 +585,42 @@ public class GerberContext {
         renderItems(topLevelOperations, 0.0, 0.0, target);
     }
 
+    /**
+     * Composes all Gerber operations into a single {@link java.awt.geom.Area}
+     * in Gerber coordinate space (Y-up, no pixel scale, no axis flip).
+     *
+     * <p>DARK polarity adds material; CLEAR polarity subtracts it.  The
+     * resulting area is suitable for:</p>
+     * <ul>
+     *   <li>Rendering to any {@link java.awt.Graphics2D} with a single
+     *       {@code g2d.fill(area)} call (after applying scale / Y-flip).</li>
+     *   <li>Edge detection and tool-path planning for CNC/CAM consumers.</li>
+     * </ul>
+     *
+     * @return a new {@link java.awt.geom.Area} representing the composite of
+     *         all Gerber operations
+     */
+    public java.awt.geom.Area toArea() {
+        com.varnernet.gerb4j.render.AreaTarget areaTarget =
+                new com.varnernet.gerb4j.render.AreaTarget();
+        render(areaTarget);
+        return areaTarget.getArea();
+    }
+
+    /**
+     * Composes all Gerber operations and returns the individual
+     * {@link com.varnernet.gerb4j.render.PolarizedShape} objects in emission
+     * order.  Useful for CAM consumers that need per-feature geometry.
+     *
+     * @return an unmodifiable list of polarized shapes in Gerber coordinate space
+     */
+    public java.util.List<com.varnernet.gerb4j.render.PolarizedShape> toPolarizedShapes() {
+        com.varnernet.gerb4j.render.AreaTarget areaTarget =
+                new com.varnernet.gerb4j.render.AreaTarget();
+        render(areaTarget);
+        return areaTarget.getShapes();
+    }
+
     private void renderItems(List<GerberOperation> items, double dx, double dy,
                              GerberOutputTarget target) {
         renderItems(items, dx, dy, target, ApertureTransform.IDENTITY);

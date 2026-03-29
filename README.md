@@ -4,18 +4,6 @@ A standards-compliant library for interacting
 with [Gerber (RS-274X) X2 and X3 format](https://www.ucamco.com/en/guest/downloads/gerber-format) files, written in
 Java.
 
-## Current status
-
-* PEG grammar from spec has been translated over to a [Parboiled](https://github.com/sirthias/parboiled/wiki/) rule
-  tree.
-* All example files supplied by UCamco parse without
-  error. [GerberParserTest.java](src/test/java/com/varnernet/gerb4j/GerberParserTest.java).
-
-## Goals
-
-* A well tested, standards compliant Gerber parsing & rendering library for Java applications.
-    * Capable of rendering a Gerber to a Java2D Graphics context.
-
 ## Project History
 
 In my efforts to excel in at-home PCB fabrication with a home-built CNC mill I have had the overwhelming feeling that
@@ -48,3 +36,8 @@ After reading through the Ucamco specs, it was apparent the easiest way to go ab
 parser and porting the TatSu (a Python toolset) PEG format over to something that would work well with Java. I found
 Parboiled to be a fantastic candidate for that. After settling on a tool and process, I was able to get the PEG ported
 over and passing basic parse tests within a few hours.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+

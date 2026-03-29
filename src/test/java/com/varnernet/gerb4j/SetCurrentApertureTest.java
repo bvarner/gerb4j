@@ -2,11 +2,12 @@ package com.varnernet.gerb4j;
 
 import org.junit.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 /**
- * Unit tests for Dnn() - Set Current Aperture command parsing.
- * Tests compliance with Gerber X2/X3 specification for aperture selection.
+ * Unit tests for Dnn() - Set Current Aperture command parsing. Tests compliance with Gerber X2/X3
+ * specification for aperture selection.
  */
 public class SetCurrentApertureTest extends GerberParserTestBase {
 
@@ -42,7 +43,9 @@ public class SetCurrentApertureTest extends GerberParserTestBase {
     @Test
     public void testDnn_MultipleChanges() {
         // Aperture can be changed multiple times
-        String input = "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%ADD11R,0.2X0.1*%\nD10*\nD11*\nM02*".replaceAll("\\s+", "");
+        String input =
+                "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%ADD11R,0.2X0.1*%\nD10*\nD11*\nM02*"
+                        .replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
         assertEquals("11", ctx.getCurrentApertureId());
     }
@@ -50,7 +53,8 @@ public class SetCurrentApertureTest extends GerberParserTestBase {
     @Test
     public void testDnn_WithTransformations() {
         // Aperture selection works with transformation commands
-        String input = "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%LMX*%\nD10*\nM02*".replaceAll("\\s+", "");
+        String input =
+                "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%LMX*%\nD10*\nM02*".replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
         assertEquals("10", ctx.getCurrentApertureId());
         assertEquals(Mirror.X, ctx.getMirroring());
@@ -59,7 +63,9 @@ public class SetCurrentApertureTest extends GerberParserTestBase {
     @Test
     public void testDnn_BeforeAndAfterTransformations() {
         // Aperture selection can be interspersed with transformation commands
-        String input = "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%ADD11R,0.2X0.1*%\nD10*\n%LPC*%\nD11*\nM02*".replaceAll("\\s+", "");
+        String input =
+                "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%ADD11R,0.2X0.1*%\nD10*\n%LPC*%\nD11*\nM02*"
+                        .replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
         assertEquals("11", ctx.getCurrentApertureId());
         assertEquals(Polarity.CLEAR, ctx.getPolarity());
@@ -76,7 +82,9 @@ public class SetCurrentApertureTest extends GerberParserTestBase {
     @Test
     public void testDnn_SequentialSelection() {
         // Test selecting different apertures sequentially
-        String input = "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%ADD15C,0.05*%\n%ADD20R,0.2X0.1*%\nD10*\nD15*\nD20*\nM02*".replaceAll("\\s+", "");
+        String input =
+                "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%ADD15C,0.05*%\n%ADD20R,0.2X0.1*%\nD10*\nD15*\nD20*\nM02*"
+                        .replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
         assertEquals("20", ctx.getCurrentApertureId());
     }
@@ -84,9 +92,11 @@ public class SetCurrentApertureTest extends GerberParserTestBase {
     @Test
     public void testDnn_AllTransformationsIncluded() {
         // Aperture selection with all transformations
-        String input = "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%LPD*%\n%LMXY*%\n%LR45*%\n%LS1.5*%\nD10*\nM02*".replaceAll("\\s+", "");
+        String input =
+                "%FSLAX36Y36*%\n%MOMM*%\n%ADD10C,0.1*%\n%LPD*%\n%LMXY*%\n%LR45*%\n%LS1.5*%\nD10*\nM02*"
+                        .replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
-        
+
         assertEquals("10", ctx.getCurrentApertureId());
         assertEquals(Polarity.DARK, ctx.getPolarity());
         assertEquals(Mirror.XY, ctx.getMirroring());
@@ -94,4 +104,3 @@ public class SetCurrentApertureTest extends GerberParserTestBase {
         assertEquals(Double.valueOf(1.5), ctx.getScaling());
     }
 }
-

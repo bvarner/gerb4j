@@ -1,27 +1,29 @@
 package com.varnernet.gerb4j.render;
 
-import java.awt.*;
-import java.awt.geom.Path2D;
-import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
-import java.awt.image.BufferedImage;
-
-import org.junit.Test;
-
 import com.varnernet.gerb4j.CircleAperture;
 import com.varnernet.gerb4j.ObroundAperture;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.RectangleAperture;
+import org.junit.Test;
 
-import static org.junit.Assert.*;
+import java.awt.Color;
+import java.awt.Shape;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /**
- * Tests for the swept-region rendering of D01 linear draws with
- * non-circular apertures (Gerber spec §4.8.4).
+ * Tests for the swept-region rendering of D01 linear draws with non-circular apertures (Gerber spec
+ * §4.8.4).
  *
- * <p>Verifies that each D01 line segment produces the Minkowski sum of
- * the aperture cross-section and the line segment — the "fully correct
- * solution" described in SPEC_COMPLIANCE.md §2.3.</p>
+ * <p>Verifies that each D01 line segment produces the Minkowski sum of the aperture cross-section
+ * and the line segment — the "fully correct solution" described in SPEC_COMPLIANCE.md §2.3.
  */
 public class SweptRegionRenderingTest extends RendererTestBase {
 
@@ -30,8 +32,8 @@ public class SweptRegionRenderingTest extends RendererTestBase {
     @Test
     public void circleAperture_returnsNull() {
         CircleAperture c = new CircleAperture("D10", "1.0", null);
-        assertNull("CircleAperture should return null (use BasicStroke fallback)",
-                c.getApertureShape());
+        assertNull(
+                "CircleAperture should return null (use BasicStroke fallback)", c.getApertureShape());
     }
 
     @Test
@@ -58,7 +60,7 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         assertEquals(-0.5, rr.getY(), 1e-9);
         assertEquals(2.0, rr.getWidth(), 1e-9);
         assertEquals(1.0, rr.getHeight(), 1e-9);
-        assertEquals(1.0, rr.getArcWidth(), 1e-9);  // min(2,1) = 1
+        assertEquals(1.0, rr.getArcWidth(), 1e-9); // min(2,1) = 1
         assertEquals(1.0, rr.getArcHeight(), 1e-9);
     }
 
@@ -79,25 +81,26 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         flushGraphics();
 
         // Inside the swept region
-        assertEquals("Centre should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Centre should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
         // At x=36 (just inside the left extension)
-        assertEquals("Left extension (aperture overhang) should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(36, 150));
+        assertEquals(
+                "Left extension (aperture overhang) should be black",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(36, 150));
         // At x=264 (just inside the right extension)
-        assertEquals("Right extension should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(264, 150));
+        assertEquals(
+                "Right extension should be black", Color.BLACK.getRGB(), testImage.getRGB(264, 150));
 
         // Outside the swept region
-        assertEquals("Beyond left extension should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(34, 150));
-        assertEquals("Beyond right extension should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(266, 150));
+        assertEquals(
+                "Beyond left extension should be white", Color.WHITE.getRGB(), testImage.getRGB(34, 150));
+        assertEquals(
+                "Beyond right extension should be white", Color.WHITE.getRGB(), testImage.getRGB(266, 150));
         // Top/bottom edges
-        assertEquals("Below swept region should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(150, 156));
-        assertEquals("Above swept region should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(150, 144));
+        assertEquals(
+                "Below swept region should be white", Color.WHITE.getRGB(), testImage.getRGB(150, 156));
+        assertEquals(
+                "Above swept region should be white", Color.WHITE.getRGB(), testImage.getRGB(150, 144));
     }
 
     // ── Rectangle swept region: vertical line ───────────────────────────────
@@ -117,19 +120,15 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         flushGraphics();
 
         // Inside the swept region
-        assertEquals("Centre should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Centre should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
         // Top/bottom extensions from aperture height
-        assertEquals("Top extension should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 36));
-        assertEquals("Bottom extension should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 264));
+        assertEquals("Top extension should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 36));
+        assertEquals(
+                "Bottom extension should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 264));
 
         // Outside the swept region
-        assertEquals("Beyond top should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(150, 34));
-        assertEquals("Beyond bottom should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(150, 266));
+        assertEquals("Beyond top should be white", Color.WHITE.getRGB(), testImage.getRGB(150, 34));
+        assertEquals("Beyond bottom should be white", Color.WHITE.getRGB(), testImage.getRGB(150, 266));
     }
 
     // ── Rectangle swept region: diagonal line ───────────────────────────────
@@ -148,18 +147,23 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         flushGraphics();
 
         // On the diagonal: should be black
-        assertEquals("Midpoint should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Midpoint should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
 
         // Off the diagonal by 10 in X — still within rectangle stamp
-        assertEquals("10px right of diagonal at midpoint should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(160, 150));
-        assertEquals("10px left of diagonal at midpoint should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(140, 150));
+        assertEquals(
+                "10px right of diagonal at midpoint should be black",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(160, 150));
+        assertEquals(
+                "10px left of diagonal at midpoint should be black",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(140, 150));
 
         // Well off the diagonal — should be white
-        assertEquals("20px right of diagonal midpoint should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(171, 150));
+        assertEquals(
+                "20px right of diagonal midpoint should be white",
+                Color.WHITE.getRGB(),
+                testImage.getRGB(171, 150));
     }
 
     // ── Non-square rectangle: asymmetric sweep ──────────────────────────────
@@ -186,27 +190,28 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         flushGraphics();
 
         // Centre
-        assertEquals("Centre should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Centre should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
 
         // Left extension: aperture at start (100,150) extends to x=80
-        assertEquals("20px before start should be black (aperture stamp extends to x=80)",
-                Color.BLACK.getRGB(), testImage.getRGB(81, 150));
+        assertEquals(
+                "20px before start should be black (aperture stamp extends to x=80)",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(81, 150));
         // Right extension: aperture at end (200,150) extends to x=220
-        assertEquals("20px after end should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(219, 150));
+        assertEquals(
+                "20px after end should be black", Color.BLACK.getRGB(), testImage.getRGB(219, 150));
 
         // Beyond the extension
-        assertEquals("Beyond left extension should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(79, 150));
-        assertEquals("Beyond right extension should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(221, 150));
+        assertEquals(
+                "Beyond left extension should be white", Color.WHITE.getRGB(), testImage.getRGB(79, 150));
+        assertEquals(
+                "Beyond right extension should be white", Color.WHITE.getRGB(), testImage.getRGB(221, 150));
 
         // Vertical extent: ±5 from centre line
-        assertEquals("4px above centre should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 146));
-        assertEquals("6px above centre should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(150, 144));
+        assertEquals(
+                "4px above centre should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 146));
+        assertEquals(
+                "6px above centre should be white", Color.WHITE.getRGB(), testImage.getRGB(150, 144));
     }
 
     // ── Obround swept region ────────────────────────────────────────────────
@@ -224,15 +229,18 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         flushGraphics();
 
         // Centre
-        assertEquals("Centre should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Centre should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
 
         // The obround at start (100,150) extends to approximately x=85
-        assertEquals("14px before start should be black (inside obround stamp)",
-                Color.BLACK.getRGB(), testImage.getRGB(86, 150));
+        assertEquals(
+                "14px before start should be black (inside obround stamp)",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(86, 150));
         // Beyond the bounding box
-        assertEquals("16px before start should be white (beyond obround stamp)",
-                Color.WHITE.getRGB(), testImage.getRGB(84, 150));
+        assertEquals(
+                "16px before start should be white (beyond obround stamp)",
+                Color.WHITE.getRGB(),
+                testImage.getRGB(84, 150));
     }
 
     // ── Multi-segment path ──────────────────────────────────────────────────
@@ -253,14 +261,13 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         flushGraphics();
 
         // Joint corner — should be filled
-        assertEquals("Joint corner should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Joint corner should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
 
         // Near the joint — all within the aperture stamp at (150,150)
-        assertEquals("9px right of joint should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(159, 150));
-        assertEquals("9px below joint should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 159));
+        assertEquals(
+                "9px right of joint should be black", Color.BLACK.getRGB(), testImage.getRGB(159, 150));
+        assertEquals(
+                "9px below joint should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 159));
     }
 
     // ── Convex hull helper ──────────────────────────────────────────────────
@@ -268,9 +275,7 @@ public class SweptRegionRenderingTest extends RendererTestBase {
     @Test
     public void convexHull_trivialSquare() {
         // 4 points forming a square
-        double[][] points = {
-                {0, 0}, {10, 0}, {10, 10}, {0, 10}
-        };
+        double[][] points = {{0, 0}, {10, 0}, {10, 10}, {0, 10}};
         Path2D.Double hull = AbstractGerberTarget.convexHull(points);
         assertNotNull(hull);
 
@@ -331,12 +336,10 @@ public class SweptRegionRenderingTest extends RendererTestBase {
         target.drawPath(path, circle, Polarity.DARK);
         flushGraphics();
 
-        assertEquals("Centre should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Centre should be black", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
 
         // Round cap extends beyond endpoint; sample 7px past (well inside the cap)
-        assertEquals("Round cap should extend past endpoint",
-                Color.BLACK.getRGB(), testImage.getRGB(257, 150));
+        assertEquals(
+                "Round cap should extend past endpoint", Color.BLACK.getRGB(), testImage.getRGB(257, 150));
     }
 }
-

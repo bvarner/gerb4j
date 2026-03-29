@@ -7,19 +7,24 @@ import org.parboiled.support.Chars;
 import java.util.Arrays;
 
 /**
- * A matcher that will match any character except those provided
+ * A matcher that will match any character except those provided.
  */
 public class AnyExceptMatcher extends CustomMatcher {
     private final char[] excludes;
 
-    public AnyExceptMatcher(char[] excludes) {
+    /**
+     * Constructs an AnyExceptMatcher with the given excluded characters.
+     *
+     * @param excludes the characters to exclude from matching
+     */
+    public AnyExceptMatcher(final char[] excludes) {
         super("ANYBUT");
         this.excludes = excludes;
         Arrays.sort(this.excludes);
     }
 
     @Override
-    public <V> boolean match(MatcherContext<V> context) {
+    public <V> boolean match(final MatcherContext<V> context) {
         switch (context.getCurrentChar()) {
             case Chars.DEL_ERROR:
             case Chars.INS_ERROR:
@@ -29,6 +34,8 @@ public class AnyExceptMatcher extends CustomMatcher {
             case Chars.RESYNC_EOI:
             case Chars.EOI:
                 return false;
+            default:
+                break;
         }
 
         if (Arrays.binarySearch(excludes, context.getCurrentChar()) >= 0) {
@@ -51,7 +58,7 @@ public class AnyExceptMatcher extends CustomMatcher {
     }
 
     @Override
-    public boolean isStarterChar(char c) {
+    public boolean isStarterChar(final char c) {
         return Arrays.binarySearch(excludes, c) == -1;
     }
 

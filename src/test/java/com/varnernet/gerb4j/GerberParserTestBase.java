@@ -9,14 +9,15 @@ import static org.junit.Assert.assertTrue;
 /**
  * Abstract base class for tests that parse Gerber content.
  *
- * <p>Provides a single {@link #parseGerber(String)} convenience method that:</p>
+ * <p>Provides a single {@link #parseGerber(String)} convenience method that:
+ *
  * <ol>
- *   <li>Strips all whitespace from the input (so callers may use multi-line
- *       text blocks for readability)</li>
- *   <li>Creates a fresh {@link GerberParser} via Parboiled</li>
- *   <li>Runs the {@code Start} rule</li>
- *   <li>Asserts that parsing succeeded</li>
- *   <li>Returns the resulting {@link GerberContext}</li>
+ *   <li>Strips all whitespace from the input (so callers may use multi-line text blocks for
+ *       readability)
+ *   <li>Creates a fresh {@link GerberParser} via Parboiled
+ *   <li>Runs the {@code Start} rule
+ *   <li>Asserts that parsing succeeded
+ *   <li>Returns the resulting {@link GerberContext}
  * </ol>
  */
 public abstract class GerberParserTestBase {
@@ -36,4 +37,3 @@ public abstract class GerberParserTestBase {
         return (GerberContext) result.resultValue;
     }
 }
-

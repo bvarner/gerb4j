@@ -5,16 +5,17 @@ import org.parboiled.Parboiled;
 import org.parboiled.parserunners.ReportingParseRunner;
 import org.parboiled.support.ParsingResult;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Negative / edge-case tests for malformed or unusual Gerber input.
  *
- * <p>These tests verify that the parser does not crash (NPE, stack overflow,
- * etc.) on inputs that are invalid or edge-case per the Gerber specification.
- * Some malformed inputs are accepted gracefully due to the lenient PEG grammar
- * (e.g. the unknown-extended-command catch-all); these tests document that
- * behaviour rather than prescribing strict rejection.</p>
+ * <p>These tests verify that the parser does not crash (NPE, stack overflow, etc.) on inputs that
+ * are invalid or edge-case per the Gerber specification. Some malformed inputs are accepted
+ * gracefully due to the lenient PEG grammar (e.g. the unknown-extended-command catch-all); these
+ * tests document that behaviour rather than prescribing strict rejection.
  */
 public class MalformedInputTest {
 
@@ -43,9 +44,10 @@ public class MalformedInputTest {
                 assertNotNull("Context should still exist", ctx);
             }
         } catch (Exception e) {
-            assertFalse("Should not get unguarded NPE",
-                    e instanceof NullPointerException ||
-                    (e.getCause() != null && e.getCause() instanceof NullPointerException));
+            assertFalse(
+                    "Should not get unguarded NPE",
+                    e instanceof NullPointerException
+                            || (e.getCause() != null && e.getCause() instanceof NullPointerException));
         }
     }
 
@@ -76,8 +78,7 @@ public class MalformedInputTest {
             // Whether it matches or not, it should not crash
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Empty input should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse("Empty input should not cause NPE", e instanceof NullPointerException);
         }
     }
 
@@ -87,8 +88,7 @@ public class MalformedInputTest {
             ParsingResult<?> result = tryParse("this is not gerber at all");
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Garbage input should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse("Garbage input should not cause NPE", e instanceof NullPointerException);
         }
     }
 
@@ -99,8 +99,7 @@ public class MalformedInputTest {
             ParsingResult<?> result = tryParse(input);
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Missing M02 should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse("Missing M02 should not cause NPE", e instanceof NullPointerException);
         }
     }
 
@@ -111,8 +110,8 @@ public class MalformedInputTest {
             ParsingResult<?> result = tryParse(input);
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Unclosed extended command should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse(
+                    "Unclosed extended command should not cause NPE", e instanceof NullPointerException);
         }
     }
 
@@ -123,8 +122,7 @@ public class MalformedInputTest {
             ParsingResult<?> result = tryParse(input);
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Unclosed region should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse("Unclosed region should not cause NPE", e instanceof NullPointerException);
         }
     }
 
@@ -135,8 +133,7 @@ public class MalformedInputTest {
             ParsingResult<?> result = tryParse(input);
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Invalid aperture ID should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse("Invalid aperture ID should not cause NPE", e instanceof NullPointerException);
         }
     }
 
@@ -147,8 +144,7 @@ public class MalformedInputTest {
             ParsingResult<?> result = tryParse(input);
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Invalid format digits should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse("Invalid format digits should not cause NPE", e instanceof NullPointerException);
         }
     }
 
@@ -159,8 +155,7 @@ public class MalformedInputTest {
             ParsingResult<?> result = tryParse(input);
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Invalid unit should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse("Invalid unit should not cause NPE", e instanceof NullPointerException);
         }
     }
 
@@ -171,8 +166,7 @@ public class MalformedInputTest {
             ParsingResult<?> result = tryParse(input);
             assertNotNull(result);
         } catch (Exception e) {
-            assertFalse("Duplicate FS should not cause NPE",
-                    e instanceof NullPointerException);
+            assertFalse("Duplicate FS should not cause NPE", e instanceof NullPointerException);
         }
     }
 }

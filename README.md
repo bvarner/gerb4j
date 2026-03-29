@@ -1,23 +1,64 @@
 # gerb4j - A Gerber X2 & X3 library for Java
-
 A standards-compliant library for interacting
 with [Gerber (RS-274X) X2 and X3 format](https://www.ucamco.com/en/guest/downloads/gerber-format) files, written in
 Java.
 
-## Current status
+[![CI](https://github.com/bvarner/gerb4j/actions/workflows/ci.yml/badge.svg)](https://github.com/bvarner/gerb4j/actions/workflows/ci.yml)
 
-* PEG grammar from spec has been translated over to a [Parboiled](https://github.com/sirthias/parboiled/wiki/) rule
-  tree.
-* All example files supplied by UCamco parse without
-  error. [GerberParserTest.java](src/test/java/com/varnernet/gerb4j/GerberParserTest.java).
+📖 [API Javadoc](https://bvarner.github.io/gerb4j/)
 
-## Goals
+## Usage
+gerb4j is published to [GitHub Packages](https://github.com/bvarner/gerb4j/packages). You will need to configure your
+build tool to use the GitHub Packages Maven registry.
 
-* A well tested, standards compliant Gerber parsing & rendering library for Java applications.
-    * Capable of rendering a Gerber to a Java2D Graphics context.
+### Maven
+Add the repository to your `pom.xml` (or your `~/.m2/settings.xml`):
+
+```xml
+<repositories>
+  <repository>
+    <id>github</id>
+    <url>https://maven.pkg.github.com/bvarner/gerb4j</url>
+  </repository>
+</repositories>
+```
+
+Then add the dependency:
+
+```xml
+<dependency>
+  <groupId>com.varnernet</groupId>
+  <artifactId>gerb4j</artifactId>
+  <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
+
+### Gradle
+Add the repository to your `build.gradle`:
+
+```groovy
+repositories {
+    maven {
+        url = uri("https://maven.pkg.github.com/bvarner/gerb4j")
+        credentials {
+            username = project.findProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
+            password = project.findProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
+        }
+    }
+}
+```
+
+Then add the dependency:
+
+```groovy
+implementation 'com.varnernet:gerb4j:0.0.1-SNAPSHOT'
+```
+
+> **Note:** GitHub Packages requires authentication even for public packages. You will need a
+> [personal access token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry#authenticating-to-github-packages)
+> with `read:packages` scope.
 
 ## Project History
-
 In my efforts to excel in at-home PCB fabrication with a home-built CNC mill I have had the overwhelming feeling that
 the majority of the F/OSS software which exists in this space is of sub-par quality.
 
@@ -48,3 +89,7 @@ After reading through the Ucamco specs, it was apparent the easiest way to go ab
 parser and porting the TatSu (a Python toolset) PEG format over to something that would work well with Java. I found
 Parboiled to be a fantastic candidate for that. After settling on a tool and process, I was able to get the PEG ported
 over and passing basic parse tests within a few hours.
+
+## License
+This project is licensed under the [MIT License](LICENSE).
+

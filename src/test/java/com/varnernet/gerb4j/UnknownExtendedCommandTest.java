@@ -5,11 +5,12 @@ import org.parboiled.Parboiled;
 import org.parboiled.parserunners.ReportingParseRunner;
 import org.parboiled.support.ParsingResult;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 /**
- * Tests for §3.4 forward-compatibility: unknown extended commands ({@code %XX…*%})
- * should be accepted and silently ignored rather than causing a parse failure.
+ * Tests for §3.4 forward-compatibility: unknown extended commands ({@code %XX…*%}) should be
+ * accepted and silently ignored rather than causing a parse failure.
  */
 public class UnknownExtendedCommandTest {
 
@@ -24,14 +25,14 @@ public class UnknownExtendedCommandTest {
         String input = "%FSLAX26Y26*%%MOMM*%%ZZSomeUnknownContent*%M02*";
 
         ParsingResult<?> result = parse(input);
-        assertTrue("File with unknown extended command should parse successfully",
-                result.matched);
+        assertTrue("File with unknown extended command should parse successfully", result.matched);
     }
 
     @Test
     public void unknownExtendedCommand_doesNotAffectParsedState() {
         // Verify that the unknown command is truly ignored — context is unchanged.
-        String input = "%FSLAX26Y26*%%MOMM*%%ADD10C,0.5*%D10*%XYArbitraryData123*%X100000Y100000D03*M02*";
+        String input =
+                "%FSLAX26Y26*%%MOMM*%%ADD10C,0.5*%D10*%XYArbitraryData123*%X100000Y100000D03*M02*";
 
         ParsingResult<?> result = parse(input);
         assertTrue("Parse should succeed", result.matched);
@@ -46,8 +47,6 @@ public class UnknownExtendedCommandTest {
         String input = "%FSLAX26Y26*%%MOMM*%%QQfoo*%%RRbar*%%WWbaz*%M02*";
 
         ParsingResult<?> result = parse(input);
-        assertTrue("Multiple unknown extended commands should parse successfully",
-                result.matched);
+        assertTrue("Multiple unknown extended commands should parse successfully", result.matched);
     }
 }
-

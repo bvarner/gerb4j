@@ -1,23 +1,22 @@
 package com.varnernet.gerb4j;
 
 import org.junit.Test;
-import org.parboiled.Parboiled;
-import org.parboiled.parserunners.ReportingParseRunner;
-import org.parboiled.support.ParsingResult;
 
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests for Gerber attribute commands: TF (file), TA (aperture), TO (object), TD (delete).
  *
- * <p>Verifies that the parser correctly captures attribute names and values,
- * stores them in {@link GerberContext}, attaches aperture attributes to
- * apertures at AD time, and clears them via TD.</p>
+ * <p>Verifies that the parser correctly captures attribute names and values, stores them in {@link
+ * GerberContext}, attaches aperture attributes to apertures at AD time, and clears them via TD.
  *
- * <p>Reference: Ucamco Gerber Format Specification §5.</p>
+ * <p>Reference: Ucamco Gerber Format Specification §5.
  */
 public class AttributeTest extends GerberParserTestBase {
 
@@ -105,15 +104,17 @@ public class AttributeTest extends GerberParserTestBase {
 
     @Test
     public void parseTFFileFunction() {
-        String input = """
-                %TF.FileFunction,Copper,L1,Top*%
-                %FSLAX26Y26*%
-                %MOMM*%
-                %ADD10C,0.1*%
-                D10*
-                X0Y0D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %TF.FileFunction,Copper,L1,Top*%
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %ADD10C,0.1*%
+                        D10*
+                        X0Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
         List<String> values = ctx.getFileAttribute(".FileFunction");
@@ -126,15 +127,17 @@ public class AttributeTest extends GerberParserTestBase {
 
     @Test
     public void parseTFGenerationSoftware() {
-        String input = """
-                %TF.GenerationSoftware,KiCad,Pcbnew,7.0.0*%
-                %FSLAX26Y26*%
-                %MOMM*%
-                %ADD10C,0.1*%
-                D10*
-                X0Y0D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %TF.GenerationSoftware,KiCad,Pcbnew,7.0.0*%
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %ADD10C,0.1*%
+                        D10*
+                        X0Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
         List<String> values = ctx.getFileAttribute(".GenerationSoftware");
@@ -147,17 +150,19 @@ public class AttributeTest extends GerberParserTestBase {
 
     @Test
     public void parseTAAttachedToAperture() {
-        String input = """
-                %FSLAX26Y26*%
-                %MOMM*%
-                %TA.AperFunction,ViaDrill*%
-                %ADD10C,0.3*%
-                %TA.AperFunction,ComponentDrill*%
-                %ADD11C,0.8*%
-                D10*
-                X0Y0D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %TA.AperFunction,ViaDrill*%
+                        %ADD10C,0.3*%
+                        %TA.AperFunction,ComponentDrill*%
+                        %ADD11C,0.8*%
+                        D10*
+                        X0Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
 
@@ -172,15 +177,17 @@ public class AttributeTest extends GerberParserTestBase {
 
     @Test
     public void parseTOObjectAttribute() {
-        String input = """
-                %FSLAX26Y26*%
-                %MOMM*%
-                %ADD10C,0.1*%
-                %TO.N,VCC*%
-                D10*
-                X0Y0D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %ADD10C,0.1*%
+                        %TO.N,VCC*%
+                        D10*
+                        X0Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
         List<String> net = ctx.getObjectAttribute(".N");
@@ -191,16 +198,18 @@ public class AttributeTest extends GerberParserTestBase {
 
     @Test
     public void parseTDDeletesSpecificAttribute() {
-        String input = """
-                %FSLAX26Y26*%
-                %MOMM*%
-                %ADD10C,0.1*%
-                %TO.N,VCC*%
-                %TD.N*%
-                D10*
-                X0Y0D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %ADD10C,0.1*%
+                        %TO.N,VCC*%
+                        %TD.N*%
+                        D10*
+                        X0Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
         assertNull("TD.N should have cleared .N", ctx.getObjectAttribute(".N"));
@@ -208,42 +217,45 @@ public class AttributeTest extends GerberParserTestBase {
 
     @Test
     public void parseTDBareDeletesAllApertureAndObjectAttributes() {
-        String input = """
-                %FSLAX26Y26*%
-                %MOMM*%
-                %TF.FileFunction,Copper,L1,Top*%
-                %TA.AperFunction,ViaDrill*%
-                %TO.N,VCC*%
-                %TD*%
-                %ADD10C,0.1*%
-                D10*
-                X0Y0D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %TF.FileFunction,Copper,L1,Top*%
+                        %TA.AperFunction,ViaDrill*%
+                        %TO.N,VCC*%
+                        %TD*%
+                        %ADD10C,0.1*%
+                        D10*
+                        X0Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
         // Bare TD clears aperture and object attributes
-        assertTrue("Aperture attributes should be empty after bare TD",
-                ctx.getApertureAttributes().isEmpty());
-        assertTrue("Object attributes should be empty after bare TD",
-                ctx.getObjectAttributes().isEmpty());
+        assertTrue(
+                "Aperture attributes should be empty after bare TD", ctx.getApertureAttributes().isEmpty());
+        assertTrue(
+                "Object attributes should be empty after bare TD", ctx.getObjectAttributes().isEmpty());
         // File attributes are NOT cleared by bare TD
-        assertNotNull("TF should survive bare TD",
-                ctx.getFileAttribute(".FileFunction"));
+        assertNotNull("TF should survive bare TD", ctx.getFileAttribute(".FileFunction"));
     }
 
     @Test
     public void parseTFWithNoValues() {
         // Some TF commands have just a name with no comma-separated values
-        String input = """
-                %TF.SameCoordinates*%
-                %FSLAX26Y26*%
-                %MOMM*%
-                %ADD10C,0.1*%
-                D10*
-                X0Y0D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %TF.SameCoordinates*%
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %ADD10C,0.1*%
+                        D10*
+                        X0Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
         List<String> values = ctx.getFileAttribute(".SameCoordinates");
@@ -251,4 +263,3 @@ public class AttributeTest extends GerberParserTestBase {
         assertTrue("Values should be empty for a valueless TF", values.isEmpty());
     }
 }
-

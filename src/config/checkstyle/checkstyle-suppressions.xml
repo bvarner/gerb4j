@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+        "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+        "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+
+<suppressions>
+    <!-- Suppress MethodName check for GerberParser.java (parser method names match grammar rules) -->
+    <suppress checks="MethodName" files="GerberParser\.java"/>
+    <suppress checks="MagicNumber" files="MacroPrimitiveFactory\.java"/>
+    <suppress checks="MagicNumber" files="Aperture\.java"/>
+    <suppress checks="MagicNumber" files="ApertureTransform\.java"/>
+    <suppress checks="MagicNumber" files="AreaTarget\.java"/>
+    <suppress checks="MagicNumber" files="Graphics2DTarget\.java"/>
+    <suppress checks="MagicNumber" files="AbstractGerberTarget\.java"/>
+    <suppress checks="MagicNumber" files="CenterLineMacroPrimitive\.java"/>
+    <!-- Suppress DesignForExtension for render classes not intended for subclassing -->
+    <suppress checks="DesignForExtension" files="AreaTarget\.java"/>
+    <suppress checks="DesignForExtension" files="Graphics2DTarget\.java"/>
+    <suppress checks="DesignForExtension" files="ObroundAperture\.java"/>
+    <suppress checks="DesignForExtension" files="CircleAperture\.java"/>
+    <suppress checks="DesignForExtension" files="AnyExceptMatcher\.java"/>
+    <suppress checks="ParameterNumber" files="DrawingOperation\.java"/>
+    <suppress checks="DesignForExtension" files="GerberParser\.java"/>
+</suppressions>

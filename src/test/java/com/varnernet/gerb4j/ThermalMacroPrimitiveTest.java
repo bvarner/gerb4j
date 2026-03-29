@@ -1,24 +1,25 @@
 package com.varnernet.gerb4j;
 
-import java.awt.geom.Point2D;
-import java.util.Collections;
-import java.util.List;
-
-import org.junit.Test;
-
 import com.varnernet.gerb4j.macro.MacroPrimitive;
 import com.varnernet.gerb4j.macro.MacroPrimitiveFactory;
 import com.varnernet.gerb4j.render.RendererTestBase;
 import com.varnernet.gerb4j.render.RendererTestUtils;
+import org.junit.Test;
 
-import static org.junit.Assert.*;
+import java.awt.geom.Point2D;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests for Gerber macro primitive type 7 — Thermal relief.
  *
- * Spec §4.5.1.7: A thermal consists of an annular ring (outer circle minus
- * inner circle) with four gap cutouts arranged in a cross pattern, each
- * {@code gapThickness} wide, rotated by {@code rotation} degrees.
+ * <p>Spec §4.5.1.7: A thermal consists of an annular ring (outer circle minus inner circle) with
+ * four gap cutouts arranged in a cross pattern, each {@code gapThickness} wide, rotated by {@code
+ * rotation} degrees.
  *
  * <pre>
  *   Layout (rotation=0, outer=60, inner=30, gap=10, center=(100,100)):
@@ -36,12 +37,18 @@ import static org.junit.Assert.*;
  */
 public class ThermalMacroPrimitiveTest extends RendererTestBase {
 
-    /** Use a 200×200 canvas. */
+    /**
+     * Use a 200×200 canvas.
+     */
     @Override
-    protected int imageWidth() { return 200; }
+    protected int imageWidth() {
+        return 200;
+    }
 
     @Override
-    protected int imageHeight() { return 200; }
+    protected int imageHeight() {
+        return 200;
+    }
 
     // ── helpers ───────────────────────────────────────────────────────────────
 
@@ -49,12 +56,14 @@ public class ThermalMacroPrimitiveTest extends RendererTestBase {
         MacroDefinition macro = new MacroDefinition("THERMAL");
         macro.addPrimitive(primitiveStr);
         List<MacroPrimitive> prims =
-            MacroPrimitiveFactory.parse(macro, Collections.emptyMap(), Collections.emptyList());
+                MacroPrimitiveFactory.parse(macro, Collections.emptyMap(), Collections.emptyList());
         assertEquals("Should produce exactly one primitive", 1, prims.size());
         return prims.get(0);
     }
 
-    /** Convenience: true when the pixel at (x,y) is dark (luminance &lt; 128). */
+    /**
+     * Convenience: true when the pixel at (x,y) is dark (luminance &lt; 128).
+     */
     private boolean isBlack(int x, int y) {
         return RendererTestUtils.isPixelBlack(testImage, x, y);
     }
@@ -62,9 +71,9 @@ public class ThermalMacroPrimitiveTest extends RendererTestBase {
     // ── tests ─────────────────────────────────────────────────────────────────
 
     /**
-     * Sanity: the outer ring sectors (not in any gap) must be BLACK.
-     * The inner hole must be WHITE.  The exterior must be WHITE.
-     * These pass even with the buggy no-gap-cutout code; they pin the baseline.
+     * Sanity: the outer ring sectors (not in any gap) must be BLACK. The inner hole must be WHITE.
+     * The exterior must be WHITE. These pass even with the buggy no-gap-cutout code; they pin the
+     * baseline.
      */
     @Test
     public void testThermal_BaseAnnulusRendersCorrectly() {
@@ -92,12 +101,9 @@ public class ThermalMacroPrimitiveTest extends RendererTestBase {
         flushGraphics();
 
         assertFalse(
-            "Pixel (72,100) must be WHITE: inside the horizontal gap cutout.",
-            isBlack(72, 100));
+                "Pixel (72,100) must be WHITE: inside the horizontal gap cutout.", isBlack(72, 100));
 
-        assertFalse(
-            "Pixel (100,72) must be WHITE: inside the vertical gap cutout.",
-            isBlack(100, 72));
+        assertFalse("Pixel (100,72) must be WHITE: inside the vertical gap cutout.", isBlack(100, 72));
 
         assertTrue("(83,83) must be BLACK: in ring sector, not in any gap", isBlack(83, 83));
     }
@@ -126,13 +132,9 @@ public class ThermalMacroPrimitiveTest extends RendererTestBase {
         t.render(new Point2D.Double(0, 0), target, Polarity.DARK);
         flushGraphics();
 
-        assertFalse(
-            "Pixel (114,114) must be WHITE: on the 45° gap axis.",
-            isBlack(114, 114));
+        assertFalse("Pixel (114,114) must be WHITE: on the 45° gap axis.", isBlack(114, 114));
 
         assertTrue(
-            "Pixel (72,100) must be BLACK: in ring sector, not in the rotated gap.",
-            isBlack(72, 100));
+                "Pixel (72,100) must be BLACK: in ring sector, not in the rotated gap.", isBlack(72, 100));
     }
 }
-

@@ -4,15 +4,20 @@ import com.varnernet.gerb4j.MacroDefinition;
 import org.junit.Test;
 
 import java.awt.geom.Rectangle2D;
-import java.util.*;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Unit tests for {@link MacroPrimitiveFactory}.
  *
- * <p>Covers: parsing each of the 7 primitive types, variable substitution,
- * comment primitives (type 0), malformed input, null/empty inputs.</p>
+ * <p>Covers: parsing each of the 7 primitive types, variable substitution, comment primitives (type
+ * 0), malformed input, null/empty inputs.
  */
 public class MacroPrimitiveFactoryTest {
 
@@ -26,7 +31,8 @@ public class MacroPrimitiveFactoryTest {
         return MacroPrimitiveFactory.parse(macro, Collections.emptyMap(), Collections.emptyList());
     }
 
-    private List<MacroPrimitive> parse(MacroDefinition macro, Map<Integer, Double> vars, List<String> params) {
+    private List<MacroPrimitive> parse(
+            MacroDefinition macro, Map<Integer, Double> vars, List<String> params) {
         return MacroPrimitiveFactory.parse(macro, vars, params);
     }
 
@@ -214,22 +220,24 @@ public class MacroPrimitiveFactoryTest {
 
     @Test
     public void parse_multiplePrimitives_allParsed() {
-        MacroDefinition m = macroWith(
-            "1,1,0.8,0,0*",          // circle
-            "21,1,0.4,0.2,0,0,0*",   // center line
-            "7,0,0,0.5,0.3,0.1,0*"   // thermal
-        );
+        MacroDefinition m =
+                macroWith(
+                        "1,1,0.8,0,0*", // circle
+                        "21,1,0.4,0.2,0,0,0*", // center line
+                        "7,0,0,0.5,0.3,0.1,0*" // thermal
+                );
         List<MacroPrimitive> result = parse(m);
         assertEquals(3, result.size());
     }
 
     @Test
     public void parse_malformedPrimitive_skippedNotCrash() {
-        MacroDefinition m = macroWith(
-            "1,1,0.5,0,0*",       // valid circle
-            "1,notanumber*",       // malformed
-            "21,1,0.4,0.2,0,0,0*" // valid center line
-        );
+        MacroDefinition m =
+                macroWith(
+                        "1,1,0.5,0,0*", // valid circle
+                        "1,notanumber*", // malformed
+                        "21,1,0.4,0.2,0,0,0*" // valid center line
+                );
         List<MacroPrimitive> result = parse(m);
         // Malformed one is skipped; valid ones are kept
         assertEquals(2, result.size());
@@ -264,9 +272,8 @@ public class MacroPrimitiveFactoryTest {
     // ── Helper ──────────────────────────────────────────────────────────────────
 
     private static void assertInstanceOf(Class<?> expected, Object actual) {
-        assertTrue("Expected " + expected.getSimpleName() + " but got " +
-                   actual.getClass().getSimpleName(),
-                   expected.isInstance(actual));
+        assertTrue(
+                "Expected " + expected.getSimpleName() + " but got " + actual.getClass().getSimpleName(),
+                expected.isInstance(actual));
     }
 }
-

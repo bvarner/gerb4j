@@ -1,5 +1,11 @@
 package com.varnernet.gerb4j;
 
+import com.varnernet.gerb4j.macro.MacroPrimitive;
+import com.varnernet.gerb4j.macro.MacroPrimitiveFactory;
+import com.varnernet.gerb4j.render.Graphics2DTarget;
+import org.junit.Before;
+import org.junit.Test;
+
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
@@ -7,33 +13,28 @@ import java.awt.image.BufferedImage;
 import java.util.Collections;
 import java.util.List;
 
-import org.junit.Before;
-import org.junit.Test;
-
-import com.varnernet.gerb4j.macro.MacroPrimitive;
-import com.varnernet.gerb4j.macro.MacroPrimitiveFactory;
-import com.varnernet.gerb4j.render.Graphics2DTarget;
-
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests for Gerber macro primitive type 20 — Vector Line.
  *
- * Spec §4.5.1.5: Primitive 20 is a filled rectangle with square (flat) ends,
- * NOT a stroked path with round caps.
+ * <p>Spec §4.5.1.5: Primitive 20 is a filled rectangle with square (flat) ends, NOT a stroked path
+ * with round caps.
  */
 public class VectorLineMacroPrimitiveTest {
 
     private static final int IMG_SIZE = 200;
 
     private BufferedImage image;
-    private Graphics2D    g2d;
+    private Graphics2D g2d;
     private Graphics2DTarget target;
 
     @Before
     public void setUp() {
         image = new BufferedImage(IMG_SIZE, IMG_SIZE, BufferedImage.TYPE_INT_RGB);
-        g2d   = image.createGraphics();
+        g2d = image.createGraphics();
         g2d.setColor(Color.WHITE);
         g2d.fillRect(0, 0, IMG_SIZE, IMG_SIZE);
         target = new Graphics2DTarget(g2d, 1.0, Color.BLACK, Color.WHITE);
@@ -41,26 +42,31 @@ public class VectorLineMacroPrimitiveTest {
 
     // ── helpers ───────────────────────────────────────────────────────────────
 
-    /** Parse a single macro primitive from a raw type-20 string. */
+    /**
+     * Parse a single macro primitive from a raw type-20 string.
+     */
     private MacroPrimitive vectorLine(String primitiveStr) {
         MacroDefinition macro = new MacroDefinition("TEST");
         macro.addPrimitive(primitiveStr);
         List<MacroPrimitive> prims =
-            MacroPrimitiveFactory.parse(macro, Collections.emptyMap(), Collections.emptyList());
+                MacroPrimitiveFactory.parse(macro, Collections.emptyMap(), Collections.emptyList());
         assertEquals("Should produce exactly one primitive", 1, prims.size());
         return prims.get(0);
     }
 
     private void flush() {
-        if (g2d != null) { g2d.dispose(); g2d = null; }
+        if (g2d != null) {
+            g2d.dispose();
+            g2d = null;
+        }
     }
 
     private boolean isBlack(int x, int y) {
         int rgb = image.getRGB(x, y);
         int r = (rgb >> 16) & 0xFF;
-        int g = (rgb >>  8) & 0xFF;
-        int b =  rgb        & 0xFF;
-        return (int)(0.299 * r + 0.587 * g + 0.114 * b) < 128;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        return (int) (0.299 * r + 0.587 * g + 0.114 * b) < 128;
     }
 
     // ── tests ─────────────────────────────────────────────────────────────────
@@ -68,13 +74,13 @@ public class VectorLineMacroPrimitiveTest {
     /**
      * Spec §4.5.1.5 — Vector Line ends must be flat (square), not rounded.
      *
-     * Setup: horizontal line from (80,100) to (120,100), width = 20.
-     * The correct filled rectangle spans x:[80..120], y:[90..110].
+     * <p>Setup: horizontal line from (80,100) to (120,100), width = 20. The correct filled rectangle
+     * spans x:[80..120], y:[90..110].
      *
-     * Pixel (72, 100) is 8 px to the LEFT of the left endpoint (80,100).
-     *   - With the BUG (CAP_ROUND stroke): the round cap extends 10 px beyond
-     *     the endpoint, so (72,100) is inside the cap → BLACK (test fails as expected).
-     *   - With the FIX (filled rectangle): (72,100) is outside the rectangle → WHITE.
+     * <p>Pixel (72, 100) is 8 px to the LEFT of the left endpoint (80,100). - With the BUG (CAP_ROUND
+     * stroke): the round cap extends 10 px beyond the endpoint, so (72,100) is inside the cap → BLACK
+     * (test fails as expected). - With the FIX (filled rectangle): (72,100) is outside the rectangle
+     * → WHITE.
      */
     @Test
     public void testVectorLine_EndsAreSquareNotRounded() {
@@ -85,22 +91,20 @@ public class VectorLineMacroPrimitiveTest {
 
         // Point beyond the left endpoint — must be WHITE (square end, no round cap)
         assertFalse(
-            "Pixel (72,100) must be WHITE: it lies outside the square end cap. " +
-            "Bug: drawPath with CAP_ROUND extended the stroke 10 px beyond the endpoint.",
-            isBlack(72, 100));
+                "Pixel (72,100) must be WHITE: it lies outside the square end cap. "
+                        + "Bug: drawPath with CAP_ROUND extended the stroke 10 px beyond the endpoint.",
+                isBlack(72, 100));
 
         // Just inside the rectangle — must be BLACK
-        assertTrue("Pixel (85,100) must be BLACK: inside the filled rectangle",
-            isBlack(85, 100));
+        assertTrue("Pixel (85,100) must be BLACK: inside the filled rectangle", isBlack(85, 100));
 
         // Centre of the line — must be BLACK
-        assertTrue("Pixel (100,100) must be BLACK: centre of the line",
-            isBlack(100, 100));
+        assertTrue("Pixel (100,100) must be BLACK: centre of the line", isBlack(100, 100));
     }
 
     /**
-     * The filled rectangle must cover the full height (width parameter) of the line.
-     * For a horizontal line with width=20 centred at y=100: y spans 90–110.
+     * The filled rectangle must cover the full height (width parameter) of the line. For a horizontal
+     * line with width=20 centred at y=100: y spans 90–110.
      */
     @Test
     public void testVectorLine_RectangleFillsCorrectHeight() {
@@ -118,8 +122,8 @@ public class VectorLineMacroPrimitiveTest {
     }
 
     /**
-     * The corners of the filled rectangle must be at the exact line endpoints.
-     * Point (81,91) is just inside the top-left corner of the rectangle — must be BLACK.
+     * The corners of the filled rectangle must be at the exact line endpoints. Point (81,91) is just
+     * inside the top-left corner of the rectangle — must be BLACK.
      */
     @Test
     public void testVectorLine_CornersAreSquare() {
@@ -150,4 +154,3 @@ public class VectorLineMacroPrimitiveTest {
         assertFalse("Unshifted pixel (82,100) must be WHITE after +10 shift", isBlack(82, 100));
     }
 }
-

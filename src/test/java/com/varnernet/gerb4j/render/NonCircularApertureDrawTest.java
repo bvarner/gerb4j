@@ -1,64 +1,64 @@
 package com.varnernet.gerb4j.render;
 
-import java.awt.*;
-import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
-import java.awt.image.BufferedImage;
-
-import org.junit.Test;
-
 import com.varnernet.gerb4j.CircleAperture;
 import com.varnernet.gerb4j.ObroundAperture;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.RectangleAperture;
+import org.junit.Test;
 
-import static org.junit.Assert.*;
+import java.awt.Color;
+import java.awt.geom.Path2D;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests for D01 linear draws with non-circular apertures (§4.8.4).
  *
- * <p>Verifies that:</p>
+ * <p>Verifies that:
+ *
  * <ul>
- *   <li>Rectangle apertures report a non-zero stroke width</li>
- *   <li>Obround apertures report a non-zero stroke width</li>
- *   <li>Rectangle aperture D01 draws produce square ends (not round)</li>
- *   <li>Rectangle aperture D01 draws have the correct width</li>
+ *   <li>Rectangle apertures report a non-zero stroke width
+ *   <li>Obround apertures report a non-zero stroke width
+ *   <li>Rectangle aperture D01 draws produce square ends (not round)
+ *   <li>Rectangle aperture D01 draws have the correct width
  * </ul>
  */
 public class NonCircularApertureDrawTest extends RendererTestBase {
 
-    /** Use a 200×200 canvas for this test class. */
+    /**
+     * Use a 200×200 canvas for this test class.
+     */
     @Override
-    protected int imageWidth() { return 200; }
+    protected int imageWidth() {
+        return 200;
+    }
 
     @Override
-    protected int imageHeight() { return 200; }
+    protected int imageHeight() {
+        return 200;
+    }
 
     // ── Aperture stroke width tests ──────────────────────────────────────────
 
     @Test
     public void rectangleApertureStrokeWidth() {
         RectangleAperture rect = new RectangleAperture("D10", "2.0", "1.0", null);
-        assertTrue("Rectangle aperture getStrokeWidth() should be > 0",
-                rect.getStrokeWidth() > 0);
-        assertEquals("Stroke width should be min(xSize, ySize)",
-                1.0, rect.getStrokeWidth(), 1e-9);
+        assertTrue("Rectangle aperture getStrokeWidth() should be > 0", rect.getStrokeWidth() > 0);
+        assertEquals("Stroke width should be min(xSize, ySize)", 1.0, rect.getStrokeWidth(), 1e-9);
     }
 
     @Test
     public void rectangleApertureStrokeWidthSquare() {
         RectangleAperture rect = new RectangleAperture("D10", "3.0", "3.0", null);
-        assertEquals("Square rectangle stroke width should be 3.0",
-                3.0, rect.getStrokeWidth(), 1e-9);
+        assertEquals("Square rectangle stroke width should be 3.0", 3.0, rect.getStrokeWidth(), 1e-9);
     }
 
     @Test
     public void obroundApertureStrokeWidth() {
         ObroundAperture ob = new ObroundAperture("D10", "2.0", "1.0", null);
-        assertTrue("Obround aperture getStrokeWidth() should be > 0",
-                ob.getStrokeWidth() > 0);
-        assertEquals("Stroke width should be min(xSize, ySize)",
-                1.0, ob.getStrokeWidth(), 1e-9);
+        assertTrue("Obround aperture getStrokeWidth() should be > 0", ob.getStrokeWidth() > 0);
+        assertEquals("Stroke width should be min(xSize, ySize)", 1.0, ob.getStrokeWidth(), 1e-9);
     }
 
     // ── Rectangle aperture D01 rendering: square ends ────────────────────────
@@ -78,20 +78,24 @@ public class NonCircularApertureDrawTest extends RendererTestBase {
         flushGraphics();
 
         // Centre of the stroke
-        assertEquals("Centre of line should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(100, 100));
+        assertEquals(
+                "Centre of line should be black", Color.BLACK.getRGB(), testImage.getRGB(100, 100));
 
         // Just before the start — should be white with square caps
-        assertEquals("Pixel 10 px before line start should be white (no round cap overshoot)",
-                Color.WHITE.getRGB(), testImage.getRGB(29, 100));
+        assertEquals(
+                "Pixel 10 px before line start should be white (no round cap overshoot)",
+                Color.WHITE.getRGB(),
+                testImage.getRGB(29, 100));
 
         // At the start — should be black
-        assertEquals("Pixel at line start should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(41, 100));
+        assertEquals(
+                "Pixel at line start should be black", Color.BLACK.getRGB(), testImage.getRGB(41, 100));
 
         // Just past the end — should be white with square caps
-        assertEquals("Pixel 10 px after line end should be white (no round cap overshoot)",
-                Color.WHITE.getRGB(), testImage.getRGB(170, 100));
+        assertEquals(
+                "Pixel 10 px after line end should be white (no round cap overshoot)",
+                Color.WHITE.getRGB(),
+                testImage.getRGB(170, 100));
     }
 
     @Test
@@ -108,16 +112,22 @@ public class NonCircularApertureDrawTest extends RendererTestBase {
         flushGraphics();
 
         // Inside the swept width (±9 from centre, well within ±10)
-        assertEquals("Pixel 9 px left of line should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(91, 100));
-        assertEquals("Pixel 9 px right of line should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(109, 100));
+        assertEquals(
+                "Pixel 9 px left of line should be black", Color.BLACK.getRGB(), testImage.getRGB(91, 100));
+        assertEquals(
+                "Pixel 9 px right of line should be black",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(109, 100));
 
         // Outside the swept width (±11 from centre, beyond ±10)
-        assertEquals("Pixel 11 px left of line should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(89, 100));
-        assertEquals("Pixel 11 px right of line should be white",
-                Color.WHITE.getRGB(), testImage.getRGB(111, 100));
+        assertEquals(
+                "Pixel 11 px left of line should be white",
+                Color.WHITE.getRGB(),
+                testImage.getRGB(89, 100));
+        assertEquals(
+                "Pixel 11 px right of line should be white",
+                Color.WHITE.getRGB(),
+                testImage.getRGB(111, 100));
     }
 
     // ── Circle aperture D01 still uses round caps ────────────────────────────
@@ -135,12 +145,13 @@ public class NonCircularApertureDrawTest extends RendererTestBase {
         target.drawPath(path, circle, Polarity.DARK);
         flushGraphics();
 
-        assertEquals("Centre should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(100, 100));
+        assertEquals("Centre should be black", Color.BLACK.getRGB(), testImage.getRGB(100, 100));
 
         // Round cap extends radius beyond the endpoint
-        assertEquals("Pixel at 40 (start - 10) should be black with round cap",
-                Color.BLACK.getRGB(), testImage.getRGB(41, 100));
+        assertEquals(
+                "Pixel at 40 (start - 10) should be black with round cap",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(41, 100));
     }
 
     // ── Obround aperture D01 ─────────────────────────────────────────────────
@@ -156,12 +167,10 @@ public class NonCircularApertureDrawTest extends RendererTestBase {
         target.drawPath(path, ob, Polarity.DARK);
         flushGraphics();
 
-        assertEquals("Centre should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(100, 100));
+        assertEquals("Centre should be black", Color.BLACK.getRGB(), testImage.getRGB(100, 100));
 
         // Stroke width = min(20, 10) = 10, so ±4 from centre should be black
-        assertEquals("Pixel 4 px above line should be black",
-                Color.BLACK.getRGB(), testImage.getRGB(100, 96));
+        assertEquals(
+                "Pixel 4 px above line should be black", Color.BLACK.getRGB(), testImage.getRGB(100, 96));
     }
 }
-

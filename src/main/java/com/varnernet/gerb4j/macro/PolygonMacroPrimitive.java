@@ -1,30 +1,36 @@
 package com.varnernet.gerb4j.macro;
 
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.render.GerberOutputTarget;
 
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+
 /**
- * Gerber macro primitive type 5 — Regular Polygon.
- * Format: {@code 5,exposure,numVertices,centerX,centerY,diameter,rotation}
+ * Gerber macro primitive type 5 — Regular Polygon. Format: {@code
+ * 5,exposure,numVertices,centerX,centerY,diameter,rotation}
  */
 final class PolygonMacroPrimitive extends AbstractMacroPrimitive {
 
-    private final int    numVertices;
-    private final double centerX, centerY;
+    private final int numVertices;
+    private final double centerX;
+    private final double centerY;
     private final double diameter;
     private final double rotation;
 
-    PolygonMacroPrimitive(boolean exposed, int numVertices,
-                           double centerX, double centerY,
-                           double diameter, double rotation) {
+    PolygonMacroPrimitive(
+            final boolean exposed,
+            final int numVertices,
+            final double centerX,
+            final double centerY,
+            final double diameter,
+            final double rotation) {
         super(exposed);
         this.numVertices = numVertices;
-        this.centerX     = centerX;
-        this.centerY     = centerY;
-        this.diameter    = diameter;
-        this.rotation    = rotation;
+        this.centerX = centerX;
+        this.centerY = centerY;
+        this.diameter = diameter;
+        this.rotation = rotation;
     }
 
     @Override
@@ -35,11 +41,8 @@ final class PolygonMacroPrimitive extends AbstractMacroPrimitive {
     }
 
     @Override
-    public void render(Point2D flashPoint, GerberOutputTarget target, Polarity polarity) {
-        Point2D center = new Point2D.Double(
-                flashPoint.getX() + centerX,
-                flashPoint.getY() + centerY);
+    public void render(final Point2D flashPoint, final GerberOutputTarget target, final Polarity polarity) {
+        Point2D center = new Point2D.Double(flashPoint.getX() + centerX, flashPoint.getY() + centerY);
         target.drawPolygon(center, numVertices, diameter, rotation, effectivePolarity(polarity));
     }
 }
-

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/DECORATION/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/DECORATION/2.0.0
+                             https://maven.apache.org/xsd/decoration-2.0.0.xsd"
+         name="gerb4j">
+
+  <skin>
+    <groupId>org.apache.maven.skins</groupId>
+    <artifactId>maven-fluido-skin</artifactId>
+    <version>2.0.0-M11</version>
+  </skin>
+
+  <bannerLeft>
+    <name>gerb4j</name>
+    <href>https://bvarner.github.io/gerb4j/</href>
+  </bannerLeft>
+
+  <body>
+    <links>
+      <item name="GitHub" href="https://github.com/bvarner/gerb4j"/>
+      <item name="GitHub Packages" href="https://github.com/bvarner/gerb4j/packages"/>
+      <item name="Ucamco Gerber Format" href="https://www.ucamco.com/en/guest/downloads/gerber-format"/>
+    </links>
+
+    <menu name="Overview">
+      <item name="About" href="index.html"/>
+      <item name="License" href="licenses.html"/>
+      <item name="Summary" href="summary.html"/>
+    </menu>
+
+    <menu name="Documentation">
+      <item name="API Javadoc" href="apidocs/index.html"/>
+      <item name="Usage" href="usage.html"/>
+    </menu>
+
+    <menu name="Reports">
+      <item name="Surefire Test Report" href="surefire.html"/>
+      <item name="JaCoCo Coverage" href="jacoco/index.html"/>
+      <item name="Checkstyle" href="checkstyle.html"/>
+    </menu>
+
+    <menu name="Project Information">
+      <item name="Dependencies" href="dependencies.html"/>
+      <item name="Dependency Management" href="dependency-management.html"/>
+      <item name="Distribution Management" href="distribution-management.html"/>
+      <item name="Maven Coordinates" href="dependency-info.html"/>
+      <item name="Plugins" href="plugins.html"/>
+      <item name="Plugin Management" href="plugin-management.html"/>
+    </menu>
+  </body>
+</project>
+

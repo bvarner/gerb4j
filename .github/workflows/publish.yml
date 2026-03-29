@@ -41,6 +41,9 @@ jobs:
         uses: devcontainers/ci@v0.3
         with:
           cacheFrom: ghcr.io/bvarner/gerb4j-devcontainer
+          env: |
+            GITHUB_ACTOR
+            GITHUB_TOKEN
           runCmd: |
             ./mvnw -B deploy \
               -Drevision=${{ steps.version.outputs.version }} \

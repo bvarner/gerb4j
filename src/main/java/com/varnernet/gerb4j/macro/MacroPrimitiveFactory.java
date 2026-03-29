@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Logger;
 
 /**
  * Parses the raw primitive strings stored in a {@link MacroDefinition} into typed {@link
@@ -22,6 +23,8 @@ import java.util.Map;
  * com.varnernet.gerb4j.TemplateAperture}.
  */
 public final class MacroPrimitiveFactory {
+
+    private static final Logger LOG = Logger.getLogger(MacroPrimitiveFactory.class.getName());
 
     private static final int THERMAL_PRIMITIVE_MIN_LENGTH = 7;
     private static final int CIRCLE_PRIMITIVE_MIN_LENGTH = 5;
@@ -59,11 +62,8 @@ public final class MacroPrimitiveFactory {
                     result.add(p);
                 }
             } catch (Exception e) {
-                System.err.println(
-                        "[MacroPrimitiveFactory] Skipping malformed primitive \""
-                                + raw
-                                + "\": "
-                                + e.getMessage());
+                LOG.warning("[MacroPrimitiveFactory] Skipping malformed primitive \""
+                        + raw + "\": " + e.getMessage());
             }
         }
         return Collections.unmodifiableList(result);

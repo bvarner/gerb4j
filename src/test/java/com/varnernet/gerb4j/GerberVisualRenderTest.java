@@ -21,6 +21,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -37,6 +39,8 @@ import static org.junit.Assert.assertTrue;
  * target/surefire-reports/gerber-renders/
  */
 public class GerberVisualRenderTest {
+
+    private static final Logger LOG = Logger.getLogger(GerberVisualRenderTest.class.getName());
 
     private static final String TEST_RESOURCES = "src/test/resources/layers";
     private static final String OUTPUT_DIR = "target/surefire-reports/gerber-renders";
@@ -64,9 +68,9 @@ public class GerberVisualRenderTest {
 
         assertFalse("No .gbr files found in " + TEST_RESOURCES, gerberFiles.isEmpty());
 
-        System.out.println("\n" + "=".repeat(80));
-        System.out.println("RENDERING " + gerberFiles.size() + " GERBER FILES TO PNG");
-        System.out.println("=".repeat(80));
+        LOG.info("=".repeat(80));
+        LOG.info("RENDERING " + gerberFiles.size() + " GERBER FILES TO PNG");
+        LOG.info("=".repeat(80));
 
         int successCount = 0;
         int failureCount = 0;
@@ -75,18 +79,17 @@ public class GerberVisualRenderTest {
             try {
                 renderGerberToPng(gerberFile);
                 successCount++;
-                System.out.println("✓ " + gerberFile.getName());
+                LOG.info("✓ " + gerberFile.getName());
             } catch (Exception e) {
                 failureCount++;
-                System.err.println("✗ " + gerberFile.getName() + ": " + e.getMessage());
-                e.printStackTrace();
+                LOG.log(Level.SEVERE, "✗ " + gerberFile.getName(), e);
             }
         }
 
-        System.out.println("=".repeat(80));
-        System.out.println("RESULTS: " + successCount + " rendered, " + failureCount + " failed");
-        System.out.println("OUTPUT DIRECTORY: " + new File(OUTPUT_DIR).getAbsolutePath());
-        System.out.println("=".repeat(80) + "\n");
+        LOG.info("=".repeat(80));
+        LOG.info("RESULTS: " + successCount + " rendered, " + failureCount + " failed");
+        LOG.info("OUTPUT DIRECTORY: " + new File(OUTPUT_DIR).getAbsolutePath());
+        LOG.info("=".repeat(80));
 
         assertEquals("All Gerber files should render without errors", gerberFiles.size(), successCount);
     }
@@ -130,8 +133,7 @@ public class GerberVisualRenderTest {
         try {
             context = parseAs(gerberContent, parser.Start());
         } catch (AssertionError e) {
-            System.err.println(
-                    "Warning: Parse failed for " + gerberFile.getName() + ", creating blank render");
+            LOG.warning("Parse failed for " + gerberFile.getName() + ", creating blank render");
             context = new GerberContext();
         }
 
@@ -206,9 +208,8 @@ public class GerberVisualRenderTest {
     private GerberContext parseAs(final String input, final Rule baseRule) {
         ParsingResult<GerberContext> result =
                 new ReportingParseRunner<GerberContext>(baseRule).run(input);
-        // Only print parse tree if there's an error
         if (!result.matched && result.hasErrors()) {
-            System.err.println("Parse errors: " + result.parseErrors);
+            LOG.severe("Parse errors: " + result.parseErrors);
         }
         assertTrue("Parse failed", result.matched);
         return result.resultValue;

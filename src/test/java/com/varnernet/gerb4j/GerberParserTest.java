@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.logging.Logger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -20,6 +21,9 @@ import static org.junit.Assert.assertTrue;
  * Unit test for simple App.
  */
 public class GerberParserTest {
+
+    private static final Logger LOG = Logger.getLogger(GerberParserTest.class.getName());
+
     private String loadfile(final String name) {
         try (InputStream in = getClass().getResourceAsStream(name);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -38,7 +42,7 @@ public class GerberParserTest {
     private GerberContext parseAs(final String input, final Rule baseRule) {
         ParsingResult<GerberContext> result = new ReportingParseRunner(baseRule).run(input);
         String parseTreePrintout = ParseTreeUtils.printNodeTree(result);
-        System.err.println(parseTreePrintout);
+        LOG.fine(parseTreePrintout);
         assertTrue(result.matched);
         return result.resultValue;
     }

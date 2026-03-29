@@ -43,20 +43,22 @@ public class GerberParserTest {
         return result.resultValue;
     }
 
-
     /**
-     * Tests the ability of the parser to properly parse the basic example on page 10 of the Gerber X2 spec.
+     * Tests the ability of the parser to properly parse the basic example on page 10 of the Gerber X2
+     * spec.
      */
     @Test
     public void CanParseSimpleExample() {
-        String input = """
-                %FSLAX26Y26*%
-                %MOMM*%
-                %ADD100C,1.5*%
-                D100*
-                X0Y0D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %ADD100C,1.5*%
+                        D100*
+                        X0Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext gerber = parseAs(input, Parboiled.createParser(GerberParser.class).Start());
         assertEquals(Mode.MM, gerber.getUnit());
@@ -69,8 +71,8 @@ public class GerberParserTest {
     }
 
     /**
-     * Tests the ability of the parser to properly parse the Annotated Two Square Boxes example from page 24-25 of the
-     * Gerber X2 Spec.
+     * Tests the ability of the parser to properly parse the Annotated Two Square Boxes example from
+     * page 24-25 of the Gerber X2 Spec.
      */
     @Test
     public void TwoSquareBoxes() {
@@ -106,11 +108,7 @@ public class GerberParserTest {
 
     @Test
     public void MacroVariable() {
-        String[] input = new String[]{
-                "$5",
-                "$10",
-                "$010234"
-        };
+        String[] input = new String[]{"$5", "$10", "$010234"};
 
         for (String i : input) {
             parseAs(i, Parboiled.createParser(GerberParser.class).MacroVariable());
@@ -118,13 +116,10 @@ public class GerberParserTest {
     }
 
     public void Term() {
-        String[] input = new String[]{
-                "$4",
-                "8",
-                "8.0",
-                "0.567",
-                "$2/3",
-        };
+        String[] input =
+                new String[]{
+                        "$4", "8", "8.0", "0.567", "$2/3",
+                };
 
         for (String i : input) {
             parseAs(i, Parboiled.createParser(GerberParser.class).Term());
@@ -133,12 +128,7 @@ public class GerberParserTest {
 
     @Test
     public void VariableDefinition() {
-        String[] input = new String[]{
-                "$4=3*",
-                "$3=$5*",
-                "$6=$3/4*",
-                "$5=$1/2-$3*"
-        };
+        String[] input = new String[]{"$4=3*", "$3=$5*", "$6=$3/4*", "$5=$1/2-$3*"};
 
         for (String i : input) {
             parseAs(i, Parboiled.createParser(GerberParser.class).VariableDefinition());
@@ -147,10 +137,7 @@ public class GerberParserTest {
 
     @Test
     public void Expr() {
-        String[] input = new String[]{
-                "$2/2-$3+$5",
-                "$1/2-3/2x$3+$4"
-        };
+        String[] input = new String[]{"$2/2-$3+$5", "$1/2-3/2x$3+$4"};
         for (String i : input) {
             parseAs(i, Parboiled.createParser(GerberParser.class).Expr());
         }
@@ -158,13 +145,7 @@ public class GerberParserTest {
 
     @Test
     public void UnsignedDecimal() {
-        String[] input = new String[]{
-                "4",
-                "8.",
-                "5.0",
-                "0456.8745",
-                ".8675"
-        };
+        String[] input = new String[]{"4", "8.", "5.0", "0456.8745", ".8675"};
 
         for (String i : input) {
             Var<String> result = new Var<>();
@@ -175,18 +156,10 @@ public class GerberParserTest {
 
     @Test
     public void Decimal() {
-        String[] input = new String[]{
-                "4",
-                "8.",
-                "5.0",
-                "0456.8745",
-                ".8675",
-                "-5.0",
-                "+3.14",
-                "-0.5",
-                "+100",
-                "-.25"
-        };
+        String[] input =
+                new String[]{
+                        "4", "8.", "5.0", "0456.8745", ".8675", "-5.0", "+3.14", "-0.5", "+100", "-.25"
+                };
 
         for (String i : input) {
             Var<String> result = new Var();
@@ -195,24 +168,24 @@ public class GerberParserTest {
         }
     }
 
-
     @Test
     public void Factor() {
-        String[] input = new String[]{
-                // Unsigned Decimals.
-                "8.",
-                "5.0",
-                "0456.8745",
-                ".8675",
-                // Macro Variables
-                "$5",
-                "$0234",
-                "$01",
-                "$1",
-                // Expressions
-                "(2-1)",
-                "(5x6)"
-        };
+        String[] input =
+                new String[]{
+                        // Unsigned Decimals.
+                        "8.",
+                        "5.0",
+                        "0456.8745",
+                        ".8675",
+                        // Macro Variables
+                        "$5",
+                        "$0234",
+                        "$01",
+                        "$1",
+                        // Expressions
+                        "(2-1)",
+                        "(5x6)"
+                };
 
         for (String i : input) {
             parseAs(i, Parboiled.createParser(GerberParser.class).Factor());

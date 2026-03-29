@@ -1,10 +1,5 @@
 package com.varnernet.gerb4j.render;
 
-import java.awt.BasicStroke;
-import java.awt.geom.Area;
-import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import com.varnernet.gerb4j.CircleAperture;
 import com.varnernet.gerb4j.ObroundAperture;
 import com.varnernet.gerb4j.Polarity;
@@ -12,14 +7,21 @@ import com.varnernet.gerb4j.RectangleAperture;
 import org.junit.Before;
 import org.junit.Test;
 
-import static org.junit.Assert.*;
+import java.awt.geom.Area;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Unit tests for {@link AreaTarget}.
  *
- * <p>Each test verifies that the {@link Area} produced by a specific draw
- * method contains and excludes the correct points in Gerber coordinate space
- * (Y-up, no pixel scale).</p>
+ * <p>Each test verifies that the {@link Area} produced by a specific draw method contains and
+ * excludes the correct points in Gerber coordinate space (Y-up, no pixel scale).
  */
 public class AreaTargetTest {
 
@@ -47,7 +49,7 @@ public class AreaTargetTest {
     public void drawCircle_clearSubtractsFromBase() {
         // First draw a large dark circle, then subtract a small clear one in the center.
         target.drawCircle(new Point2D.Double(5, 5), 10.0, 0.0, Polarity.DARK);
-        target.drawCircle(new Point2D.Double(5, 5),  2.0, 0.0, Polarity.CLEAR);
+        target.drawCircle(new Point2D.Double(5, 5), 2.0, 0.0, Polarity.CLEAR);
 
         Area area = target.getArea();
         // Point well inside the outer circle but outside the hole
@@ -89,7 +91,7 @@ public class AreaTargetTest {
         Area area = target.getArea();
         Rectangle2D bounds = area.getBounds2D();
         // Width should now be ~2, height ~4
-        assertEquals("Rotated width should be ~2", 2.0, bounds.getWidth(),  0.5);
+        assertEquals("Rotated width should be ~2", 2.0, bounds.getWidth(), 0.5);
         assertEquals("Rotated height should be ~4", 4.0, bounds.getHeight(), 0.5);
     }
 
@@ -128,7 +130,7 @@ public class AreaTargetTest {
         Area area = target.getArea();
         Rectangle2D bounds = area.getBounds2D();
         double expected = 2.0 * Math.sqrt(2.0); // ≈ 2.83
-        assertEquals("Width ≈ 2√2", expected, bounds.getWidth(),  0.1);
+        assertEquals("Width ≈ 2√2", expected, bounds.getWidth(), 0.1);
         assertEquals("Height ≈ 2√2", expected, bounds.getHeight(), 0.1);
     }
 
@@ -279,9 +281,9 @@ public class AreaTargetTest {
 
         var shapes = target.getShapes();
         assertEquals("Three shapes emitted", 3, shapes.size());
-        assertEquals(Polarity.DARK,  shapes.get(0).polarity());
+        assertEquals(Polarity.DARK, shapes.get(0).polarity());
         assertEquals(Polarity.CLEAR, shapes.get(1).polarity());
-        assertEquals(Polarity.DARK,  shapes.get(2).polarity());
+        assertEquals(Polarity.DARK, shapes.get(2).polarity());
     }
 
     @Test
@@ -290,10 +292,10 @@ public class AreaTargetTest {
         var shapes = target.getShapes();
         assertEquals(1, shapes.size());
         Rectangle2D bounds = shapes.get(0).shape().getBounds2D();
-        assertEquals("x min ~ 3",  3.0, bounds.getMinX(), 0.01);
-        assertEquals("x max ~ 7",  7.0, bounds.getMaxX(), 0.01);
-        assertEquals("y min ~ 3",  3.0, bounds.getMinY(), 0.01);
-        assertEquals("y max ~ 7",  7.0, bounds.getMaxY(), 0.01);
+        assertEquals("x min ~ 3", 3.0, bounds.getMinX(), 0.01);
+        assertEquals("x max ~ 7", 7.0, bounds.getMaxX(), 0.01);
+        assertEquals("y min ~ 3", 3.0, bounds.getMinY(), 0.01);
+        assertEquals("y max ~ 7", 7.0, bounds.getMaxY(), 0.01);
     }
 
     // ── getArea returns defensive copy ────────────────────────────────────────
@@ -301,7 +303,7 @@ public class AreaTargetTest {
     @Test
     public void getArea_returnsDefensiveCopy() {
         target.drawCircle(new Point2D.Double(5, 5), 2.0, 0.0, Polarity.DARK);
-        Area first  = target.getArea();
+        Area first = target.getArea();
         Area second = target.getArea();
         assertNotSame("getArea() should return a new object each time", first, second);
         assertTrue("Both copies should contain same point", first.contains(5.0, 5.0));
@@ -340,10 +342,3 @@ public class AreaTargetTest {
         target.drawPath(path, aperture, Polarity.DARK);
     }
 }
-
-
-
-
-
-
-

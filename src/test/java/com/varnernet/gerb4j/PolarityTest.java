@@ -2,11 +2,11 @@ package com.varnernet.gerb4j;
 
 import org.junit.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
 
 /**
- * Unit tests for the Polarity enum and Load Polarity (LP) command parsing.
- * Tests compliance with Gerber X2/X3 specification polarity operations.
+ * Unit tests for the Polarity enum and Load Polarity (LP) command parsing. Tests compliance with
+ * Gerber X2/X3 specification polarity operations.
  */
 public class PolarityTest {
 
@@ -52,4 +52,3 @@ public class PolarityTest {
         }
     }
 }
-

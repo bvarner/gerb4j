@@ -1,17 +1,25 @@
 package com.varnernet.gerb4j;
 
 /**
- * Mirror transformation options for apertures and blocks.
- * Defined by the Load Mirroring (LM) command in the Gerber specification.
+ * Mirror transformation options for apertures and blocks. Defined by the Load Mirroring (LM)
+ * command in the Gerber specification.
  */
 public enum Mirror {
-    /** No mirroring applied */
+    /**
+     * No mirroring applied.
+     */
     NONE("N"),
-    /** Mirror about X-axis */
+    /**
+     * Mirror about X-axis.
+     */
     X("X"),
-    /** Mirror about Y-axis */
+    /**
+     * Mirror about Y-axis.
+     */
     Y("Y"),
-    /** Mirror about both X and Y axes */
+    /**
+     * Mirror about both X and Y axes.
+     */
     XY("XY");
 
     private final String code;
@@ -46,4 +54,3 @@ public enum Mirror {
         };
     }
 }
-

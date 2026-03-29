@@ -1,7 +1,6 @@
 package com.varnernet.gerb4j.macro;
 
 import com.varnernet.gerb4j.Aperture;
-import com.varnernet.gerb4j.MacroDefinition;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.QuadrantMode;
@@ -12,16 +11,16 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Unit tests for individual {@link MacroPrimitive} implementations.
  *
- * <p>Covers: {@code getBounds()}, {@code render()} call delegation,
- * and exposure / polarity-inversion for each concrete type.</p>
+ * <p>Covers: {@code getBounds()}, {@code render()} call delegation, and exposure /
+ * polarity-inversion for each concrete type.
  */
 public class MacroPrimitiveImplTest {
 
@@ -33,34 +32,63 @@ public class MacroPrimitiveImplTest {
     // Recording target — captures render calls for verification
     // ═══════════════════════════════════════════════════════════════════════════
 
-    /** Simple recording target that captures the type and polarity of each call. */
+    /**
+     * Simple recording target that captures the type and polarity of each call.
+     */
     static class RecordingTarget implements GerberOutputTarget {
         final List<String> calls = new ArrayList<>();
         final List<Polarity> polarities = new ArrayList<>();
 
-        @Override public void drawCircle(Point2D c, double d, double r, Polarity p) {
-            calls.add("circle"); polarities.add(p);
+        @Override
+        public void drawCircle(Point2D c, double d, double r, Polarity p) {
+            calls.add("circle");
+            polarities.add(p);
         }
-        @Override public void drawRectangle(Point2D c, double w, double h, double r, Polarity p) {
-            calls.add("rectangle"); polarities.add(p);
+
+        @Override
+        public void drawRectangle(Point2D c, double w, double h, double r, Polarity p) {
+            calls.add("rectangle");
+            polarities.add(p);
         }
-        @Override public void drawObround(Point2D c, double w, double h, double r, Polarity p) {
-            calls.add("obround"); polarities.add(p);
+
+        @Override
+        public void drawObround(Point2D c, double w, double h, double r, Polarity p) {
+            calls.add("obround");
+            polarities.add(p);
         }
-        @Override public void drawPolygon(Point2D c, int n, double d, double r, Polarity p) {
-            calls.add("polygon"); polarities.add(p);
+
+        @Override
+        public void drawPolygon(Point2D c, int n, double d, double r, Polarity p) {
+            calls.add("polygon");
+            polarities.add(p);
         }
-        @Override public void drawPath(Path2D.Double path, Aperture a, Polarity p) {
-            calls.add("path"); polarities.add(p);
+
+        @Override
+        public void drawPath(Path2D.Double path, Aperture a, Polarity p) {
+            calls.add("path");
+            polarities.add(p);
         }
-        @Override public void drawArc(Point2D s, Point2D e, Point2D c, Aperture a, Polarity p, boolean cw, QuadrantMode q) {
-            calls.add("arc"); polarities.add(p);
+
+        @Override
+        public void drawArc(
+                Point2D s, Point2D e, Point2D c, Aperture a, Polarity p, boolean cw, QuadrantMode q) {
+            calls.add("arc");
+            polarities.add(p);
         }
-        @Override public void drawRegion(Path2D.Double region, Polarity p) {
-            calls.add("region"); polarities.add(p);
+
+        @Override
+        public void drawRegion(Path2D.Double region, Polarity p) {
+            calls.add("region");
+            polarities.add(p);
         }
-        @Override public void setTransformation(Double r, Double s, Mirror m) {}
-        @Override public void clearTransformation() {}
+
+        @Override
+        public void setTransformation(Double r, Double s, Mirror m) {
+        }
+
+        @Override
+        public void clearTransformation() {
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -108,12 +136,14 @@ public class MacroPrimitiveImplTest {
         CircleMacroPrimitive c = new CircleMacroPrimitive(true, 1.0, 2, 3, 0);
         // Capture the center passed to drawCircle
         final Point2D[] captured = new Point2D[1];
-        RecordingTarget t = new RecordingTarget() {
-            @Override public void drawCircle(Point2D center, double d, double r, Polarity p) {
-                super.drawCircle(center, d, r, p);
-                captured[0] = center;
-            }
-        };
+        RecordingTarget t =
+                new RecordingTarget() {
+                    @Override
+                    public void drawCircle(Point2D center, double d, double r, Polarity p) {
+                        super.drawCircle(center, d, r, p);
+                        captured[0] = center;
+                    }
+                };
         c.render(OFFSET, t, Polarity.DARK);
         assertEquals(12.0, captured[0].getX(), TOL); // 10 + 2
         assertEquals(23.0, captured[0].getY(), TOL); // 20 + 3
@@ -146,7 +176,7 @@ public class MacroPrimitiveImplTest {
         assertEquals(-0.2, b.getMinY(), TOL);
         assertEquals(0.4, b.getHeight(), TOL);
         assertEquals(0.0, b.getMinX(), 0.21); // ~-0.2
-        assertEquals(2.0, b.getWidth(), 0.5);  // ~2.4
+        assertEquals(2.0, b.getWidth(), 0.5); // ~2.4
     }
 
     @Test
@@ -280,12 +310,14 @@ public class MacroPrimitiveImplTest {
     public void polygon_render_atFlashOffset() {
         PolygonMacroPrimitive p = new PolygonMacroPrimitive(true, 4, 1, 2, 1.0, 0);
         final Point2D[] captured = new Point2D[1];
-        RecordingTarget t = new RecordingTarget() {
-            @Override public void drawPolygon(Point2D center, int n, double d, double r, Polarity pol) {
-                super.drawPolygon(center, n, d, r, pol);
-                captured[0] = center;
-            }
-        };
+        RecordingTarget t =
+                new RecordingTarget() {
+                    @Override
+                    public void drawPolygon(Point2D center, int n, double d, double r, Polarity pol) {
+                        super.drawPolygon(center, n, d, r, pol);
+                        captured[0] = center;
+                    }
+                };
         p.render(OFFSET, t, Polarity.DARK);
         assertEquals(11.0, captured[0].getX(), TOL); // 10 + 1
         assertEquals(22.0, captured[0].getY(), TOL); // 20 + 2
@@ -342,12 +374,14 @@ public class MacroPrimitiveImplTest {
         // → absolute center should be (11, 22)
         ThermalMacroPrimitive th = new ThermalMacroPrimitive(1, 2, 0.8, 0.55, 0.125, 0);
         final Path2D.Double[] captured = new Path2D.Double[1];
-        RecordingTarget t = new RecordingTarget() {
-            @Override public void drawRegion(Path2D.Double region, Polarity p) {
-                super.drawRegion(region, p);
-                if (captured[0] == null) captured[0] = region;
-            }
-        };
+        RecordingTarget t =
+                new RecordingTarget() {
+                    @Override
+                    public void drawRegion(Path2D.Double region, Polarity p) {
+                        super.drawRegion(region, p);
+                        if (captured[0] == null) captured[0] = region;
+                    }
+                };
         th.render(OFFSET, t, Polarity.DARK);
 
         // The composite region's bounding box should be centred at (11, 22)
@@ -394,4 +428,3 @@ public class MacroPrimitiveImplTest {
         assertEquals(Polarity.DARK, t.polarities.get(0));
     }
 }
-

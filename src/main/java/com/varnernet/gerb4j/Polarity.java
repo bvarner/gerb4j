@@ -1,13 +1,17 @@
 package com.varnernet.gerb4j;
 
 /**
- * Polarity for aperture operations in Gerber files.
- * Defined by the Load Polarity (LP) command in the Gerber specification.
+ * Polarity for aperture operations in Gerber files. Defined by the Load Polarity (LP) command in
+ * the Gerber specification.
  */
 public enum Polarity {
-    /** Dark polarity - normal exposure */
+    /**
+     * Dark polarity - normal exposure.
+     */
     DARK("D"),
-    /** Clear polarity - reverse/clear exposure */
+    /**
+     * Clear polarity - reverse/clear exposure.
+     */
     CLEAR("C");
 
     private final String code;

@@ -1,47 +1,47 @@
 package com.varnernet.gerb4j;
 
-import org.junit.Test;
-import org.parboiled.Parboiled;
-import org.parboiled.parserunners.ReportingParseRunner;
-import org.parboiled.support.ParsingResult;
-
 import com.varnernet.gerb4j.render.BlockOperation;
 import com.varnernet.gerb4j.render.GerberOperation;
+import org.junit.Test;
 
 import java.util.List;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests for Step-and-Repeat (SR) inside Block contexts (AB / SR).
  *
- * <p>Per Gerber spec §4.10, SR is valid inside any block context.  The
- * {@code Block()} parser rule must include {@code SRStatement()} as an
- * alternative for nested SR to parse correctly.</p>
+ * <p>Per Gerber spec §4.10, SR is valid inside any block context. The {@code Block()} parser rule
+ * must include {@code SRStatement()} as an alternative for nested SR to parse correctly.
  */
 public class NestedSRTest extends GerberParserTestBase {
 
     /**
-     * An SR block nested inside an AB block should parse without error.
-     * The AB block defines an aperture whose body contains the SR repetitions.
+     * An SR block nested inside an AB block should parse without error. The AB block defines an
+     * aperture whose body contains the SR repetitions.
      */
     @Test
     public void srInsideABBlockParses() {
         // AB block D20 contains an SR that repeats a flash 3 times along X
-        String input = """
-                %FSLAX26Y26*%
-                %MOMM*%
-                %ADD10C,0.5*%
-                %ABD20*%
-                %SRX3Y1I1.000000J0.000000*%
-                D10*
-                X0Y0D03*
-                %SR*%
-                %AB*%
-                D20*
-                X5000000Y5000000D03*
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %ADD10C,0.5*%
+                        %ABD20*%
+                        %SRX3Y1I1.000000J0.000000*%
+                        D10*
+                        X0Y0D03*
+                        %SR*%
+                        %AB*%
+                        D20*
+                        X5000000Y5000000D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
 
@@ -57,18 +57,20 @@ public class NestedSRTest extends GerberParserTestBase {
     @Test
     public void srInsideSRBlockParses() {
         // Outer SR repeats 2x along Y; inner SR repeats 3x along X
-        String input = """
-                %FSLAX26Y26*%
-                %MOMM*%
-                %ADD10C,0.5*%
-                %SRX1Y2I0.000000J2.000000*%
-                %SRX3Y1I1.000000J0.000000*%
-                D10*
-                X0Y0D03*
-                %SR*%
-                %SR*%
-                M02*
-                """.replaceAll("\\s+", "");
+        String input =
+                """
+                        %FSLAX26Y26*%
+                        %MOMM*%
+                        %ADD10C,0.5*%
+                        %SRX1Y2I0.000000J2.000000*%
+                        %SRX3Y1I1.000000J0.000000*%
+                        D10*
+                        X0Y0D03*
+                        %SR*%
+                        %SR*%
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
 
         GerberContext ctx = parseGerber(input);
 
@@ -100,4 +102,3 @@ public class NestedSRTest extends GerberParserTestBase {
         assertEquals("Inner SR repeatX should be 3", Integer.valueOf(3), innerSR.getRepeatX());
     }
 }
-

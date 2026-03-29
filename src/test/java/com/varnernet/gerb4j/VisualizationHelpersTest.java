@@ -1,14 +1,17 @@
 package com.varnernet.gerb4j;
 
-import java.util.List;
-
 import org.junit.Test;
 
-import static org.junit.Assert.*;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /**
- * Tests for the standard file-attribute convenience accessors on
- * {@link GerberContext}.
+ * Tests for the standard file-attribute convenience accessors on {@link GerberContext}.
  */
 public class VisualizationHelpersTest extends GerberParserTestBase {
 
@@ -227,15 +230,16 @@ public class VisualizationHelpersTest extends GerberParserTestBase {
 
     // ── helper ────────────────────────────────────────────────────────────────
 
-    /** Wraps an optional {@code %TF…*%} line in a minimal valid Gerber file. */
+    /**
+     * Wraps an optional {@code %TF…*%} line in a minimal valid Gerber file.
+     */
     private static String gerber(String extraCommand) {
-        return (extraCommand +
-                "%FSLAX26Y26*%" +
-                "%MOMM*%" +
-                "%ADD10C,0.1*%" +
-                "D10*" +
-                "X0Y0D03*" +
-                "M02*");
+        return (extraCommand
+                + "%FSLAX26Y26*%"
+                + "%MOMM*%"
+                + "%ADD10C,0.1*%"
+                + "D10*"
+                + "X0Y0D03*"
+                + "M02*");
     }
 }
-

@@ -5,15 +5,17 @@ import org.junit.Test;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Unit tests for {@link ApertureTransform}.
  *
- * <p>Covers: IDENTITY constant, constructor null-defaults, accessors,
- * {@code isIdentity()}, {@code toAffineTransform()} geometry,
- * {@code shouldFlipArcDirection()}, {@code equals()}/{@code hashCode()},
- * and {@code toString()}.</p>
+ * <p>Covers: IDENTITY constant, constructor null-defaults, accessors, {@code isIdentity()}, {@code
+ * toAffineTransform()} geometry, {@code shouldFlipArcDirection()}, {@code equals()}/{@code
+ * hashCode()}, and {@code toString()}.
  */
 public class ApertureTransformTest {
 
@@ -24,9 +26,9 @@ public class ApertureTransformTest {
     @Test
     public void identity_hasNoMirrorNoRotationNoScale() {
         ApertureTransform id = ApertureTransform.IDENTITY;
-        assertEquals(Mirror.NONE, id.getMirroring());
-        assertEquals(0.0, id.getRotation(), TOL);
-        assertEquals(1.0, id.getScaling(), TOL);
+        assertEquals(Mirror.NONE, id.mirroring());
+        assertEquals(0.0, id.rotation(), TOL);
+        assertEquals(1.0, id.scaling(), TOL);
     }
 
     @Test
@@ -45,19 +47,19 @@ public class ApertureTransformTest {
     @Test
     public void constructor_nullMirroring_defaultsToNone() {
         ApertureTransform t = new ApertureTransform(null, 45.0, 2.0);
-        assertEquals(Mirror.NONE, t.getMirroring());
+        assertEquals(Mirror.NONE, t.mirroring());
     }
 
     @Test
     public void constructor_nullRotation_defaultsToZero() {
         ApertureTransform t = new ApertureTransform(Mirror.X, null, 2.0);
-        assertEquals(0.0, t.getRotation(), TOL);
+        assertEquals(0.0, t.rotation(), TOL);
     }
 
     @Test
     public void constructor_nullScaling_defaultsToOne() {
         ApertureTransform t = new ApertureTransform(Mirror.NONE, 45.0, null);
-        assertEquals(1.0, t.getScaling(), TOL);
+        assertEquals(1.0, t.scaling(), TOL);
     }
 
     @Test
@@ -242,4 +244,3 @@ public class ApertureTransformTest {
         assertTrue(s.contains("2.0"));
     }
 }
-

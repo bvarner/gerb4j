@@ -1,16 +1,17 @@
 package com.varnernet.gerb4j.render;
 
-import java.awt.geom.Path2D;
 import com.varnernet.gerb4j.ApertureTransform;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 
+import java.awt.geom.Path2D;
+
 /**
- * Represents a region path from G36/G37 (region boundary statements).
- * Captures the region path and the graphics-state snapshot at the time it was closed.
+ * Represents a region path from G36/G37 (region boundary statements). Captures the region path and
+ * the graphics-state snapshot at the time it was closed.
  *
- * <p>All fields are immutable (final).  The graphics-state snapshot is grouped
- * into an {@link ApertureTransform}.</p>
+ * <p>All fields are immutable (final). The graphics-state snapshot is grouped into an {@link
+ * ApertureTransform}.
  */
 public final class RegionPath implements GerberOperation {
 
@@ -18,32 +19,88 @@ public final class RegionPath implements GerberOperation {
     private final Polarity polarity;
     private final ApertureTransform transform;
 
-    public RegionPath(Path2D.Double path, Polarity polarity, Mirror mirroring,
-                      Double rotation, Double scaling) {
+    /**
+     * Constructs a RegionPath with separate transform components.
+     *
+     * @param path      the region path
+     * @param polarity  the polarity
+     * @param mirroring the mirroring
+     * @param rotation  the rotation
+     * @param scaling   the scaling
+     */
+    public RegionPath(
+            final Path2D.Double path, final Polarity polarity, final Mirror mirroring, final Double rotation, final Double scaling) {
         this(path, polarity, new ApertureTransform(mirroring, rotation, scaling));
     }
 
-    /** Primary constructor. */
-    public RegionPath(Path2D.Double path, Polarity polarity, ApertureTransform transform) {
-        this.path      = path;
-        this.polarity  = polarity;
+    /**
+     * Primary constructor.
+     *
+     * @param path      the region path
+     * @param polarity  the polarity
+     * @param transform the aperture transform
+     */
+    public RegionPath(final Path2D.Double path, final Polarity polarity, final ApertureTransform transform) {
+        this.path = path;
+        this.polarity = polarity;
         this.transform = transform != null ? transform : ApertureTransform.IDENTITY;
     }
 
     // ── Accessors ─────────────────────────────────────────────────────────────
 
-    public Path2D.Double getPath() { return path; }
+    /**
+     * Returns the region path.
+     *
+     * @return the path
+     */
+    public Path2D.Double getPath() {
+        return path;
+    }
 
-    public Polarity getPolarity() { return polarity; }
+    /**
+     * Returns the polarity.
+     *
+     * @return the polarity
+     */
+    public Polarity getPolarity() {
+        return polarity;
+    }
 
-    /** Returns the full aperture-transform snapshot for this region. */
-    public ApertureTransform getApertureTransform() { return transform; }
+    /**
+     * Returns the full aperture-transform snapshot for this region.
+     *
+     * @return the aperture transform
+     */
+    public ApertureTransform getApertureTransform() {
+        return transform;
+    }
 
     // ── Legacy accessors ──────────────────────────────────────────────────────
 
-    public Mirror getMirroring() { return transform.getMirroring(); }
+    /**
+     * Returns the mirroring.
+     *
+     * @return the mirroring
+     */
+    public Mirror getMirroring() {
+        return transform.mirroring();
+    }
 
-    public Double getRotation() { return transform.getRotation(); }
+    /**
+     * Returns the rotation.
+     *
+     * @return the rotation
+     */
+    public Double getRotation() {
+        return transform.rotation();
+    }
 
-    public Double getScaling()  { return transform.getScaling(); }
+    /**
+     * Returns the scaling.
+     *
+     * @return the scaling
+     */
+    public Double getScaling() {
+        return transform.scaling();
+    }
 }

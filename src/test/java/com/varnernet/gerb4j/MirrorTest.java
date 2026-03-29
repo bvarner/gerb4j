@@ -2,11 +2,11 @@ package com.varnernet.gerb4j;
 
 import org.junit.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
 
 /**
- * Unit tests for the Mirror enum and transformation loading functionality.
- * Tests compliance with Gerber X2/X3 specification mirror operations.
+ * Unit tests for the Mirror enum and transformation loading functionality. Tests compliance with
+ * Gerber X2/X3 specification mirror operations.
  */
 public class MirrorTest {
 
@@ -58,4 +58,3 @@ public class MirrorTest {
         }
     }
 }
-

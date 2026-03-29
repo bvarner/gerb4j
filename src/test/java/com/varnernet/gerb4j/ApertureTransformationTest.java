@@ -2,11 +2,12 @@ package com.varnernet.gerb4j;
 
 import org.junit.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 /**
- * Unit tests for aperture transformation loading commands (LM, LR, LS).
- * Tests compliance with Gerber X2/X3 specification for Load Mirroring, Load Rotation, and Load Scaling.
+ * Unit tests for aperture transformation loading commands (LM, LR, LS). Tests compliance with
+ * Gerber X2/X3 specification for Load Mirroring, Load Rotation, and Load Scaling.
  */
 public class ApertureTransformationTest extends GerberParserTestBase {
 
@@ -129,7 +130,8 @@ public class ApertureTransformationTest extends GerberParserTestBase {
     @Test
     public void testLR_MultipleChanges() {
         // Rotation can be changed multiple times
-        String input = "%FSLAX36Y36*%\n%MOMM*%\n%LR0*%\n%LR90*%\n%LR45.5*%\nM02*".replaceAll("\\s+", "");
+        String input =
+                "%FSLAX36Y36*%\n%MOMM*%\n%LR0*%\n%LR90*%\n%LR45.5*%\nM02*".replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
         assertEquals(Double.valueOf(45.5), ctx.getRotation());
     }
@@ -179,7 +181,8 @@ public class ApertureTransformationTest extends GerberParserTestBase {
     @Test
     public void testLS_MultipleChanges() {
         // Scaling can be changed multiple times
-        String input = "%FSLAX36Y36*%\n%MOMM*%\n%LS1.0*%\n%LS0.5*%\n%LS2.0*%\nM02*".replaceAll("\\s+", "");
+        String input =
+                "%FSLAX36Y36*%\n%MOMM*%\n%LS1.0*%\n%LS0.5*%\n%LS2.0*%\nM02*".replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
         assertEquals(Double.valueOf(2.0), ctx.getScaling());
     }
@@ -189,9 +192,10 @@ public class ApertureTransformationTest extends GerberParserTestBase {
     @Test
     public void testCombined_AllTransformations() {
         // Test all three transformations in a single file
-        String input = "%FSLAX36Y36*%\n%MOMM*%\n%LMXY*%\n%LR45*%\n%LS1.5*%\nM02*".replaceAll("\\s+", "");
+        String input =
+                "%FSLAX36Y36*%\n%MOMM*%\n%LMXY*%\n%LR45*%\n%LS1.5*%\nM02*".replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
-        
+
         assertEquals(Mirror.XY, ctx.getMirroring());
         assertEquals(Double.valueOf(45.0), ctx.getRotation());
         assertEquals(Double.valueOf(1.5), ctx.getScaling());
@@ -202,7 +206,7 @@ public class ApertureTransformationTest extends GerberParserTestBase {
         // Transformations can be specified in any order
         String input = "%FSLAX36Y36*%\n%MOMM*%\n%LS2.0*%\n%LR90*%\n%LMX*%\nM02*".replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
-        
+
         assertEquals(Mirror.X, ctx.getMirroring());
         assertEquals(Double.valueOf(90.0), ctx.getRotation());
         assertEquals(Double.valueOf(2.0), ctx.getScaling());
@@ -213,7 +217,7 @@ public class ApertureTransformationTest extends GerberParserTestBase {
         // File with no transformation commands should have defaults
         String input = "%FSLAX36Y36*%\n%MOMM*%\nM02*".replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
-        
+
         assertEquals(Mirror.NONE, ctx.getMirroring());
         assertNull(ctx.getRotation());
         assertNull(ctx.getScaling());
@@ -224,10 +228,9 @@ public class ApertureTransformationTest extends GerberParserTestBase {
         // Only specify some transformations
         String input = "%FSLAX36Y36*%\n%MOMM*%\n%LMXY*%\n%LS1.5*%\nM02*".replaceAll("\\s+", "");
         GerberContext ctx = parseGerber(input);
-        
+
         assertEquals(Mirror.XY, ctx.getMirroring());
         assertNull(ctx.getRotation());
         assertEquals(Double.valueOf(1.5), ctx.getScaling());
     }
 }
-

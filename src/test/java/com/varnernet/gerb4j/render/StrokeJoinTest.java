@@ -1,32 +1,28 @@
 package com.varnernet.gerb4j.render;
 
-import java.awt.*;
-import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
-import java.awt.image.BufferedImage;
-
-import org.junit.Test;
-
 import com.varnernet.gerb4j.CircleAperture;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.RectangleAperture;
+import org.junit.Test;
 
-import static org.junit.Assert.*;
+import java.awt.Color;
+import java.awt.geom.Path2D;
+
+import static org.junit.Assert.assertEquals;
 
 /**
  * Tests for stroke join behaviour on multi-segment D01 paths (§4.8.4).
  *
- * <p>In Gerber, each D01 is an independent draw operation; the visual result
- * at a shared vertex is the union of independently swept aperture shapes.
- * For a circular aperture this is identical to {@code JOIN_ROUND}; for a
- * rectangular aperture it is closest to {@code JOIN_MITER} (or bevel at
- * very acute angles).</p>
+ * <p>In Gerber, each D01 is an independent draw operation; the visual result at a shared vertex is
+ * the union of independently swept aperture shapes. For a circular aperture this is identical to
+ * {@code JOIN_ROUND}; for a rectangular aperture it is closest to {@code JOIN_MITER} (or bevel at
+ * very acute angles).
  */
 public class StrokeJoinTest extends RendererTestBase {
 
     /**
-     * Right-angle join with a circular aperture — the apex of the join
-     * must be filled (the round cap/join produces a filled circle at the vertex).
+     * Right-angle join with a circular aperture — the apex of the join must be filled (the round
+     * cap/join produces a filled circle at the vertex).
      */
     @Test
     public void circleAperture_rightAngleJoin_apexFilled() {
@@ -42,19 +38,19 @@ public class StrokeJoinTest extends RendererTestBase {
         flushGraphics();
 
         // Vertex pixel must be filled
-        assertEquals("Vertex should be filled",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 100));
+        assertEquals("Vertex should be filled", Color.BLACK.getRGB(), testImage.getRGB(150, 100));
 
         // Just outside the outer corner (top-right of the bend) should be filled
         // because round join produces a circle at the vertex
-        assertEquals("Outer corner at vertex should be filled with round join",
-                Color.BLACK.getRGB(), testImage.getRGB(160, 90));
+        assertEquals(
+                "Outer corner at vertex should be filled with round join",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(160, 90));
     }
 
     /**
-     * Right-angle join with a rectangle aperture — at the vertex, the join
-     * must NOT produce a round arc. With miter join, the outer corner is
-     * extended to a point.
+     * Right-angle join with a rectangle aperture — at the vertex, the join must NOT produce a round
+     * arc. With miter join, the outer corner is extended to a point.
      */
     @Test
     public void rectangleAperture_rightAngleJoin_noRoundArc() {
@@ -70,20 +66,21 @@ public class StrokeJoinTest extends RendererTestBase {
         flushGraphics();
 
         // Vertex pixel must be filled
-        assertEquals("Vertex should be filled",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 100));
+        assertEquals("Vertex should be filled", Color.BLACK.getRGB(), testImage.getRGB(150, 100));
 
         // With miter join at a 90° angle, the miter extends to a point at
         // the outer corner. The miter point for a 90° join is at
         // sqrt(2) * half-width ≈ 21.2 pixels from the vertex centre.
         // Pixel at (165, 85) — the outer corner diagonal — should be filled.
-        assertEquals("Miter point at outer corner should be filled",
-                Color.BLACK.getRGB(), testImage.getRGB(164, 86));
+        assertEquals(
+                "Miter point at outer corner should be filled",
+                Color.BLACK.getRGB(),
+                testImage.getRGB(164, 86));
     }
 
     /**
-     * Acute-angle join (~30°) with a circle aperture — verifies that the
-     * round join correctly fills the apex circle at the vertex.
+     * Acute-angle join (~30°) with a circle aperture — verifies that the round join correctly fills
+     * the apex circle at the vertex.
      */
     @Test
     public void circleAperture_acuteAngleJoin_vertexFilled() {
@@ -99,13 +96,12 @@ public class StrokeJoinTest extends RendererTestBase {
         flushGraphics();
 
         // Vertex pixel
-        assertEquals("Vertex should be filled",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Vertex should be filled", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
     }
 
     /**
-     * Acute-angle join (~30°) with a rectangle aperture — verifies miter
-     * join extends correctly and doesn't leave a gap at the vertex.
+     * Acute-angle join (~30°) with a rectangle aperture — verifies miter join extends correctly and
+     * doesn't leave a gap at the vertex.
      */
     @Test
     public void rectangleAperture_acuteAngleJoin_vertexFilled() {
@@ -119,8 +115,6 @@ public class StrokeJoinTest extends RendererTestBase {
         flushGraphics();
 
         // Vertex pixel must still be filled
-        assertEquals("Vertex should be filled",
-                Color.BLACK.getRGB(), testImage.getRGB(150, 150));
+        assertEquals("Vertex should be filled", Color.BLACK.getRGB(), testImage.getRGB(150, 150));
     }
 }
-

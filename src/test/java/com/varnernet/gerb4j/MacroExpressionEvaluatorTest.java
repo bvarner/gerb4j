@@ -5,30 +5,28 @@ import org.junit.Test;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
 
 /**
- * Unit tests for MacroExpressionEvaluator.
- * Tests macro expression evaluation with variable substitution.
+ * Unit tests for MacroExpressionEvaluator. Tests macro expression evaluation with variable
+ * substitution.
  */
 public class MacroExpressionEvaluatorTest {
-    
+
     private static final MacroExpressionEvaluator evaluator = MacroExpressionEvaluator.DEFAULT;
 
     /**
-     * Test: Simple variable substitution
-     * $1 with parameter [0.1] → 0.1
+     * Test: Simple variable substitution $1 with parameter [0.1] → 0.1
      */
     @Test
     public void testSimpleVariable() {
-        List<String> params = Arrays.asList("0.1");
+        List<String> params = List.of("0.1");
         double result = evaluator.evaluate("$1", params);
         assertEquals("Simple variable substitution", 0.1, result, 0.0001);
     }
 
     /**
-     * Test: Addition
-     * $1 + $2 with [0.1, 0.05] → 0.15
+     * Test: Addition $1 + $2 with [0.1, 0.05] → 0.15
      */
     @Test
     public void testAddition() {
@@ -38,8 +36,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Subtraction
-     * $1 - $2 with [0.1, 0.02] → 0.08
+     * Test: Subtraction $1 - $2 with [0.1, 0.02] → 0.08
      */
     @Test
     public void testSubtraction() {
@@ -49,8 +46,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Multiplication with 'x'
-     * $1 x $2 with [2.0, 3.0] → 6.0
+     * Test: Multiplication with 'x' $1 x $2 with [2.0, 3.0] → 6.0
      */
     @Test
     public void testMultiplicationWithX() {
@@ -60,8 +56,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Multiplication with '*'
-     * $1 * $2 with [2.0, 3.0] → 6.0
+     * Test: Multiplication with '*' $1 * $2 with [2.0, 3.0] → 6.0
      */
     @Test
     public void testMultiplicationWithAsterisk() {
@@ -71,8 +66,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Division
-     * $1 / $2 with [1.0, 2.0] → 0.5
+     * Test: Division $1 / $2 with [1.0, 2.0] → 0.5
      */
     @Test
     public void testDivision() {
@@ -82,8 +76,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Operator precedence - multiplication before addition
-     * $1 + $2 * $3 with [1.0, 2.0, 3.0]
+     * Test: Operator precedence - multiplication before addition $1 + $2 * $3 with [1.0, 2.0, 3.0]
      * Should be: 1.0 + (2.0 * 3.0) = 7.0
      */
     @Test
@@ -94,8 +87,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Operator precedence - division before subtraction
-     * $1 - $2 / $3 with [1.0, 2.0, 4.0]
+     * Test: Operator precedence - division before subtraction $1 - $2 / $3 with [1.0, 2.0, 4.0]
      * Should be: 1.0 - (2.0 / 4.0) = 0.5
      */
     @Test
@@ -106,9 +98,8 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Complex expression with mixed operators
-     * $1/2-$3 with [0.1, 0.05, 0.02]
-     * Should be: (0.1/2) - 0.02 = 0.05 - 0.02 = 0.03
+     * Test: Complex expression with mixed operators $1/2-$3 with [0.1, 0.05, 0.02] Should be: (0.1/2)
+     * - 0.02 = 0.05 - 0.02 = 0.03
      */
     @Test
     public void testComplexExpression() {
@@ -118,10 +109,8 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Expression from Ucamco spec example
-     * $5 = $1/2-$3 (BOXR macro)
-     * With parameters [0.1, 0.05, 0.02, 0.0], calculate $5
-     * $5 = 0.1/2 - 0.02 = 0.05 - 0.02 = 0.03
+     * Test: Expression from Ucamco spec example $5 = $1/2-$3 (BOXR macro) With parameters [0.1, 0.05,
+     * 0.02, 0.0], calculate $5 $5 = 0.1/2 - 0.02 = 0.05 - 0.02 = 0.03
      */
     @Test
     public void testUcamcoBoxRMacro() {
@@ -131,9 +120,8 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Another BOXR variable
-     * $6 = -$3 + $2/2 with [0.1, 0.05, 0.02, 0.0]
-     * = -0.02 + 0.05/2 = -0.02 + 0.025 = 0.005
+     * Test: Another BOXR variable $6 = -$3 + $2/2 with [0.1, 0.05, 0.02, 0.0] = -0.02 + 0.05/2 =
+     * -0.02 + 0.025 = 0.005
      */
     @Test
     public void testUcamcoBoxRMacroVariable6() {
@@ -143,9 +131,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Arithmetic with negative numbers
-     * -$3 + $2 with [0.1, 0.05, 0.02]
-     * = -0.02 + 0.05 = 0.03
+     * Test: Arithmetic with negative numbers -$3 + $2 with [0.1, 0.05, 0.02] = -0.02 + 0.05 = 0.03
      */
     @Test
     public void testNegativeNumber() {
@@ -155,8 +141,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Multiple operations
-     * $1 + $2 + $3 with [1.0, 2.0, 3.0] → 6.0
+     * Test: Multiple operations $1 + $2 + $3 with [1.0, 2.0, 3.0] → 6.0
      */
     @Test
     public void testMultipleAdditions() {
@@ -166,8 +151,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Expression with whitespace
-     * $1 + $2 with [1.0, 2.0] (with spaces) → 3.0
+     * Test: Expression with whitespace $1 + $2 with [1.0, 2.0] (with spaces) → 3.0
      */
     @Test
     public void testExpressionWithWhitespace() {
@@ -177,8 +161,7 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Decimal parameters
-     * $1 * $2 with [1.5, 2.5] → 3.75
+     * Test: Decimal parameters $1 * $2 with [1.5, 2.5] → 3.75
      */
     @Test
     public void testDecimalParameters() {
@@ -192,7 +175,7 @@ public class MacroExpressionEvaluatorTest {
      */
     @Test(expected = IllegalArgumentException.class)
     public void testUndefinedVariable() {
-        List<String> params = Arrays.asList("0.1");
+        List<String> params = List.of("0.1");
         evaluator.evaluate("$2", params); // $2 doesn't exist
     }
 
@@ -206,25 +189,22 @@ public class MacroExpressionEvaluatorTest {
     }
 
     /**
-     * Test: Literal numbers (no variables)
-     * 1.0 + 2.0 → 3.0
+     * Test: Literal numbers (no variables) 1.0 + 2.0 → 3.0
      */
     @Test
     public void testLiteralNumbers() {
-        List<String> params = Arrays.asList();
+        List<String> params = List.of();
         double result = evaluator.evaluate("1.0+2.0", params);
         assertEquals("Literal numbers", 3.0, result, 0.0001);
     }
 
     /**
-     * Test: Mixed literal and variable
-     * 2.0 * $1 with [3.0] → 6.0
+     * Test: Mixed literal and variable 2.0 * $1 with [3.0] → 6.0
      */
     @Test
     public void testMixedLiteralAndVariable() {
-        List<String> params = Arrays.asList("3.0");
+        List<String> params = List.of("3.0");
         double result = evaluator.evaluate("2.0*$1", params);
         assertEquals("Literal and variable", 6.0, result, 0.0001);
     }
 }
-

@@ -23,6 +23,14 @@ import java.util.Map;
  */
 @BuildParseTree
 public class GerberParser extends BaseParser<Object> {
+
+    /**
+     * Creates a new GerberParser instance.
+     * Instances are normally created via {@code Parboiled.createParser(GerberParser.class)}.
+     */
+    public GerberParser() {
+    }
+
     /**
      * The start rule for parsing a Gerber file.
      *

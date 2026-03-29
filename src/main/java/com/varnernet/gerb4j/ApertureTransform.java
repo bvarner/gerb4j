@@ -8,7 +8,7 @@ import java.awt.geom.AffineTransform;
  *
  * <p>Replaces the three scattered {@code Mirror mirroring}, {@code Double rotation}, {@code Double
  * scaling} fields that previously appeared independently in {@link
- * DrawingOperation}, {@link RegionPath},
+ * com.varnernet.gerb4j.render.DrawingOperation}, {@link com.varnernet.gerb4j.render.RegionPath},
  * and {@link GraphicsState}.
  *
  * @param mirroring the mirroring
@@ -45,6 +45,8 @@ public record ApertureTransform(Mirror mirroring, double rotation, double scalin
     /**
      * Returns {@code true} if this transform is effectively the identity — no mirror, no rotation (or
      * 0°), and scale = 1.0.
+     *
+     * @return {@code true} if this transform is the identity
      */
     public boolean isIdentity() {
         return mirroring == Mirror.NONE && rotation == 0.0 && scaling == 1.0;
@@ -59,6 +61,8 @@ public record ApertureTransform(Mirror mirroring, double rotation, double scalin
      * <p>This is the canonical implementation that previously appeared in both {@code
      * GerberContext.buildBlockTransform()} and {@code Graphics2DTarget.setTransformation()} —
      * consolidated here so it cannot diverge.
+     *
+     * @return an {@link AffineTransform} encoding this aperture transform
      */
     public AffineTransform toAffineTransform() {
         AffineTransform t = new AffineTransform();
@@ -91,6 +95,8 @@ public record ApertureTransform(Mirror mirroring, double rotation, double scalin
     /**
      * A single mirror axis reverses handedness, flipping CW arcs to CCW and vice-versa. Two mirrors
      * (XY) cancel out.
+     *
+     * @return {@code true} if arc direction should be flipped due to mirroring
      */
     public boolean shouldFlipArcDirection() {
         return mirroring == Mirror.X || mirroring == Mirror.Y;

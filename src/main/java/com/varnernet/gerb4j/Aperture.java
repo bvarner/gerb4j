@@ -30,6 +30,11 @@ public abstract class Aperture {
      */
     private Map<String, List<String>> attributes = Collections.emptyMap();
 
+    /**
+     * Constructs an aperture with the given identifier.
+     *
+     * @param id the aperture identifier (e.g. {@code "D10"})
+     */
     protected Aperture(final String id) {
         this.id = id;
     }

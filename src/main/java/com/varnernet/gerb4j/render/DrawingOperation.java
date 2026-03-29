@@ -16,6 +16,9 @@ import java.awt.geom.Point2D;
  */
 public final class DrawingOperation implements GerberOperation {
 
+    /**
+     * The type of drawing operation corresponding to a Gerber D-code.
+     */
     public enum Type {
         /**
          * Move operation (D02).

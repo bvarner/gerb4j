@@ -22,10 +22,10 @@ import java.util.Map;
  * GerberOutputTarget, Polarity)} delegate directly to those objects — no raw string processing
  * occurs at render time and no external helper class is needed.
  *
- * <h3>Area-based composition</h3>
+ * <h2>Area-based composition</h2>
  *
  * <p>Macro primitives are <em>not</em> rendered individually to the output target. Instead, an
- * internal {@link AreaCollector} intercepts every draw call and composes the primitives into a
+ * internal {@link com.varnernet.gerb4j.render.AreaTarget} intercepts every draw call and composes the primitives into a
  * single {@link Area} using boolean add/subtract based on each primitive's effective polarity. The
  * final composite shape is then sent to the real target as <b>one</b> {@code drawRegion()} call.
  * This eliminates sub-pixel rasterisation mismatches between different shape types ({@code

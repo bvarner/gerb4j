@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Abstract base class for all {@link GerberOutputTarget} implementations.
  *
- * <h3>Responsibilities</h3>
+ * <h2>Responsibilities</h2>
  *
  * <ul>
  *   <li><b>Geometry algorithms</b> — {@link #convexHull} and {@link #getShapeVertices} are shared
@@ -28,7 +28,7 @@ import java.util.List;
  *       diverge between implementations.
  * </ul>
  *
- * <h3>Template method pattern</h3>
+ * <h2>Template method pattern</h2>
  *
  * <p>Subclasses implement four protected rendering hooks:
  *
@@ -41,6 +41,12 @@ import java.util.List;
  * </ul>
  */
 public abstract class AbstractGerberTarget implements GerberOutputTarget {
+
+    /**
+     * Default constructor for subclasses.
+     */
+    protected AbstractGerberTarget() {
+    }
 
     // ── Aperture dispatch (final template methods) ────────────────────────────
 

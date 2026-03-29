@@ -59,6 +59,8 @@ public record GraphicsState(Point2D currentPoint, String currentApertureId, Pola
 
     /**
      * Copy constructor — produces an independent snapshot.
+     *
+     * @param other the graphics state to copy
      */
     public GraphicsState(final GraphicsState other) {
         this(
@@ -74,6 +76,8 @@ public record GraphicsState(Point2D currentPoint, String currentApertureId, Pola
 
     /**
      * Current pen position, or {@code null} if not yet set.
+     *
+     * @return a defensive copy of the current point, or {@code null}
      */
     @Override
     public Point2D currentPoint() {

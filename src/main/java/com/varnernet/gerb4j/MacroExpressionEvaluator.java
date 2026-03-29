@@ -21,6 +21,13 @@ public class MacroExpressionEvaluator {
     public static final MacroExpressionEvaluator DEFAULT = new MacroExpressionEvaluator();
 
     /**
+     * Creates a new {@code MacroExpressionEvaluator}.
+     * Prefer using the shared {@link #DEFAULT} instance where possible.
+     */
+    public MacroExpressionEvaluator() {
+    }
+
+    /**
      * Evaluates a macro expression with variable substitution. Only AD-command parameters ($1…$N) are
      * available.
      *

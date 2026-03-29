@@ -5,6 +5,11 @@ import com.varnernet.gerb4j.render.GerberOutputTarget;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
+/**
+ * A regular polygon aperture (Gerber {@code P} standard aperture template).
+ *
+ * <p>Defined by an outer diameter, vertex count, rotation angle, and optional hole diameter.
+ */
 public final class PolygonAperture extends Aperture {
     private final double outerDiameter;
     private final int vertices;

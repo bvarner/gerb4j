@@ -5,11 +5,18 @@ import com.varnernet.gerb4j.render.GerberOperation;
 import org.parboiled.Action;
 import org.parboiled.BaseParser;
 import org.parboiled.Context;
+import org.parboiled.Parboiled;
 import org.parboiled.Rule;
 import org.parboiled.annotations.BuildParseTree;
+import org.parboiled.parserunners.ReportingParseRunner;
+import org.parboiled.support.ParsingResult;
 import org.parboiled.support.Var;
 
 import java.awt.geom.Point2D;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +37,55 @@ public class GerberParser extends BaseParser<Object> {
      */
     public GerberParser() {
     }
+
+    // ── Convenience entry points ──────────────────────────────────────────────
+
+    /**
+     * Parses raw Gerber source text and returns the resulting context.
+     *
+     * <p>Whitespace is stripped from the input before parsing, consistent with
+     * the Gerber specification (whitespace is not significant).
+     *
+     * @param gerberContent the complete Gerber source text
+     * @return a fully-populated {@link GerberContext}
+     * @throws GerberParseException if the input cannot be parsed
+     */
+    public static GerberContext parseString(final String gerberContent) {
+        String stripped = gerberContent.replaceAll("\\s+", "");
+        GerberParser parser = Parboiled.createParser(GerberParser.class);
+        ParsingResult<?> result =
+                new ReportingParseRunner<>(parser.Start()).run(stripped);
+        if (!result.matched) {
+            throw new GerberParseException("Failed to parse Gerber input");
+        }
+        return (GerberContext) result.resultValue;
+    }
+
+    /**
+     * Reads and parses a Gerber file from the given {@link Path}.
+     *
+     * @param path path to the Gerber file
+     * @return a fully-populated {@link GerberContext}
+     * @throws IOException          if the file cannot be read
+     * @throws GerberParseException if the file content cannot be parsed
+     */
+    public static GerberContext parsePath(final Path path) throws IOException {
+        return parseString(Files.readString(path));
+    }
+
+    /**
+     * Reads and parses a Gerber file from the given {@link File}.
+     *
+     * @param file the Gerber file
+     * @return a fully-populated {@link GerberContext}
+     * @throws IOException          if the file cannot be read
+     * @throws GerberParseException if the file content cannot be parsed
+     */
+    public static GerberContext parseFile(final File file) throws IOException {
+        return parsePath(file.toPath());
+    }
+
+    // ── Grammar rules ─────────────────────────────────────────────────────────
 
     /**
      * The start rule for parsing a Gerber file.

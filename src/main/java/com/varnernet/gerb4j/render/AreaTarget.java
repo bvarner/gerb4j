@@ -58,6 +58,14 @@ public class AreaTarget extends AbstractGerberTarget {
      */
     private AffineTransform currentTransform = null;
 
+    /** The object attributes (%TO) in force for the shapes being composed. */
+    private java.util.Map<String, List<String>> objectAttributes = java.util.Map.of();
+
+    @Override
+    public void setObjectAttributes(final java.util.Map<String, List<String>> attributes) {
+        this.objectAttributes = attributes;
+    }
+
     // ── Constructors ──────────────────────────────────────────────────────────
 
     /**
@@ -110,7 +118,7 @@ public class AreaTarget extends AbstractGerberTarget {
     private void compose(final Shape shape, final Polarity polarity) {
         Shape transformed =
                 (currentTransform != null) ? currentTransform.createTransformedShape(shape) : shape;
-        shapes.add(new PolarizedShape(transformed, polarity));
+        shapes.add(new PolarizedShape(transformed, polarity, objectAttributes));
         if (polarity == basePolarity) {
             area.add(new Area(transformed));
         } else {

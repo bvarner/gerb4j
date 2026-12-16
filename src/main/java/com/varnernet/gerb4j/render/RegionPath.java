@@ -5,6 +5,8 @@ import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 
 import java.awt.geom.Path2D;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Represents a region path from G36/G37 (region boundary statements). Captures the region path and
@@ -18,6 +20,9 @@ public final class RegionPath implements GerberOperation {
     private final Path2D.Double path;
     private final Polarity polarity;
     private final ApertureTransform transform;
+
+    /** The object attributes (%TO) in force when this region was recorded; empty where none were. */
+    private final Map<String, List<String>> objectAttributes;
 
     /**
      * Constructs a RegionPath with separate transform components.
@@ -41,6 +46,23 @@ public final class RegionPath implements GerberOperation {
      * @param transform the aperture transform
      */
     public RegionPath(final Path2D.Double path, final Polarity polarity, final ApertureTransform transform) {
+        this(path, polarity, transform, Map.of());
+    }
+
+    /**
+     * Constructs a region path carrying the object attributes in force when it was recorded.
+     *
+     * @param path             the path
+     * @param polarity         the polarity
+     * @param transform        the aperture transform
+     * @param objectAttributes the object attributes (%TO) in force
+     */
+    public RegionPath(
+            final Path2D.Double path,
+            final Polarity polarity,
+            final ApertureTransform transform,
+            final Map<String, List<String>> objectAttributes) {
+        this.objectAttributes = Map.copyOf(objectAttributes);
         this.path = path;
         this.polarity = polarity;
         this.transform = transform != null ? transform : ApertureTransform.IDENTITY;
@@ -73,6 +95,15 @@ public final class RegionPath implements GerberOperation {
      */
     public ApertureTransform getApertureTransform() {
         return transform;
+    }
+
+    /**
+     * The object attributes (%TO) in force when this region was recorded, such as {@code .N}.
+     *
+     * @return an unmodifiable map, empty where none were in force
+     */
+    public Map<String, List<String>> getObjectAttributes() {
+        return objectAttributes;
     }
 
     // ── Legacy accessors ──────────────────────────────────────────────────────

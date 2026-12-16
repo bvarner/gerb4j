@@ -6,6 +6,8 @@ import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.QuadrantMode;
 
 import java.awt.geom.Point2D;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Represents a single drawing operation (D01, D02, D03). Captures the operation type, aperture,
@@ -55,6 +57,9 @@ public final class DrawingOperation implements GerberOperation {
      * For arc DRAW operations: quadrant mode active at parse time (G74 vs G75).
      */
     private final QuadrantMode quadrantMode;
+
+    /** The object attributes (%TO) in force when this was recorded; empty where none were. */
+    private final Map<String, List<String>> objectAttributes;
 
     // ── Constructors ──────────────────────────────────────────────────────────
 
@@ -151,6 +156,33 @@ public final class DrawingOperation implements GerberOperation {
             final Point2D interpolationPoint,
             final boolean clockwise,
             final QuadrantMode quadrantMode) {
+        this(type, apertureId, point, polarity, transform, interpolationPoint, clockwise, quadrantMode, Map.of());
+    }
+
+    /**
+     * Constructs a drawing operation carrying the object attributes in force when it was recorded.
+     *
+     * @param type               the operation type
+     * @param apertureId         the aperture ID
+     * @param point              the point
+     * @param polarity           the polarity
+     * @param transform          the aperture transform
+     * @param interpolationPoint the interpolation point
+     * @param clockwise          the clockwise flag
+     * @param quadrantMode       the quadrant mode
+     * @param objectAttributes   the object attributes (%TO) in force
+     */
+    public DrawingOperation(
+            final Type type,
+            final String apertureId,
+            final Point2D point,
+            final Polarity polarity,
+            final ApertureTransform transform,
+            final Point2D interpolationPoint,
+            final boolean clockwise,
+            final QuadrantMode quadrantMode,
+            final Map<String, List<String>> objectAttributes) {
+        this.objectAttributes = Map.copyOf(objectAttributes);
         this.type = type;
         this.apertureId = apertureId;
         this.point = point != null ? new Point2D.Double(point.getX(), point.getY()) : null;
@@ -162,6 +194,26 @@ public final class DrawingOperation implements GerberOperation {
     }
 
     // ── Accessors ─────────────────────────────────────────────────────────────
+
+    /**
+     * The object attributes (%TO) in force when this was recorded, such as {@code .N}.
+     *
+     * @return an unmodifiable map, empty where none were in force
+     */
+    public Map<String, List<String>> getObjectAttributes() {
+        return objectAttributes;
+    }
+
+    /**
+     * This operation, carrying the given object attributes.
+     *
+     * @param attributes the object attributes in force when it was recorded
+     * @return a copy carrying them
+     */
+    public DrawingOperation withObjectAttributes(final Map<String, List<String>> attributes) {
+        return new DrawingOperation(type, apertureId, point, polarity, transform, interpolationPoint, clockwise,
+                quadrantMode, attributes);
+    }
 
     /**
      * Returns the operation type.

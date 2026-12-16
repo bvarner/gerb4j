@@ -511,6 +511,19 @@ public final class GerberContext {
     }
 
     /**
+     * Take a snapshot of the object attributes in force, for an object being recorded now.
+     *
+     * @return a deep, unmodifiable copy of the object attributes
+     */
+    public Map<String, List<String>> snapshotObjectAttributes() {
+        Map<String, List<String>> snapshot = new HashMap<>();
+        for (Map.Entry<String, List<String>> e : objectAttributes.entrySet()) {
+            snapshot.put(e.getKey(), List.copyOf(e.getValue()));
+        }
+        return Map.copyOf(snapshot);
+    }
+
+    /**
      * Delete a specific attribute by name from whichever dictionary it appears in. Used by
      * %TD.Name*%.
      *
@@ -594,7 +607,7 @@ public final class GerberContext {
      * @param op the drawing operation
      */
     public void recordOperation(final DrawingOperation op) {
-        currentOperationScope().add(op);
+        currentOperationScope().add(op.withObjectAttributes(snapshotObjectAttributes()));
     }
 
     /**
@@ -743,7 +756,10 @@ public final class GerberContext {
             currentRegion.closePath();
             RegionPath region =
                     new RegionPath(
-                            currentRegion, regionPolarity, regionMirroring, regionRotation, regionScaling);
+                            currentRegion,
+                            regionPolarity,
+                            new ApertureTransform(regionMirroring, regionRotation, regionScaling),
+                            snapshotObjectAttributes());
             regions.add(region);
             currentOperationScope().add(region);
             currentRegion = null;
@@ -1158,6 +1174,10 @@ public final class GerberContext {
         String lastApertureId = null;
         Polarity currentPathPol = Polarity.DARK;
         Point2D renderCurrentPt = new Point2D.Double(dx, dy);
+        // The object attributes of whatever is being drawn. A path is drawn when it is flushed, so it
+        // is flushed before they change, and drawn with its own.
+        Map<String, List<String>> inForce = Map.of();
+        target.setObjectAttributes(inForce);
 
         for (GerberOperation item : allItems) {
 
@@ -1166,6 +1186,8 @@ public final class GerberContext {
                     flushPath(currentPath, lastApertureId, currentPathPol, target);
                     currentPath = new Path2D.Double();
                     lastApertureId = null;
+                    inForce = region.getObjectAttributes();
+                    target.setObjectAttributes(inForce);
 
                     target.setTransformation(
                             region.getRotation(), region.getScaling(), region.getMirroring());
@@ -1174,6 +1196,13 @@ public final class GerberContext {
                 case BlockOperation ignored -> throw new IllegalStateException(
                         "BlockOperation should have been flattened before rendering");
                 case DrawingOperation op -> {
+                    if (!op.getObjectAttributes().equals(inForce)) {
+                        flushPath(currentPath, lastApertureId, currentPathPol, target);
+                        currentPath = new Path2D.Double();
+                        lastApertureId = null;
+                        inForce = op.getObjectAttributes();
+                        target.setObjectAttributes(inForce);
+                    }
                     if (op.getApertureId() == null) {
                         LOG.warning("Drawing operation with no aperture selected (Dnn not issued) — skipping.");
                         continue;
@@ -1247,9 +1276,18 @@ public final class GerberContext {
         target.clearTransformation();
     }
 
+    /** How many coordinates a path segment can hold: a cubic's two control points and its end. */
+    private static final int SEGMENT_COORDINATES = 6;
+
     private void flushPath(
             final Path2D.Double path, final String apertureId, final Polarity polarityParam, final GerberOutputTarget target) {
-        if (path.getCurrentPoint() != null && apertureId != null) {
+        // A path that only moved draws nothing: a D02 before an arc, which is drawn on its own.
+        boolean drawsSomething = false;
+        final double[] segment = new double[SEGMENT_COORDINATES];
+        for (java.awt.geom.PathIterator it = path.getPathIterator(null); !it.isDone(); it.next()) {
+            drawsSomething |= it.currentSegment(segment) != java.awt.geom.PathIterator.SEG_MOVETO;
+        }
+        if (drawsSomething && apertureId != null) {
             Aperture aperture = getAperture(apertureId);
             if (aperture != null) {
                 target.drawPath(path, aperture, polarityParam);
@@ -1305,7 +1343,8 @@ public final class GerberContext {
                                         op.getApertureTransform(),
                                         transformedInterp,
                                         clockwise,
-                                        op.getQuadrantMode()));
+                                        op.getQuadrantMode(),
+                                        op.getObjectAttributes()));
                     }
                 }
                 case RegionPath rp -> {
@@ -1313,7 +1352,8 @@ public final class GerberContext {
                     combined.translate(baseDx, baseDy);
                     combined.concatenate(blockTransform);
                     Path2D.Double transformedPath = new Path2D.Double(rp.getPath(), combined);
-                    result.add(new RegionPath(transformedPath, rp.getPolarity(), rp.getApertureTransform()));
+                    result.add(new RegionPath(
+                            transformedPath, rp.getPolarity(), rp.getApertureTransform(), rp.getObjectAttributes()));
                 }
                 case BlockOperation block -> {
                     int rX = block.getRepeatX() != null ? block.getRepeatX() : 1;

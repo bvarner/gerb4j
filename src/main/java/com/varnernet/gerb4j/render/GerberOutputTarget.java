@@ -17,6 +17,16 @@ import java.awt.geom.Point2D;
 public interface GerberOutputTarget {
 
     /**
+     * Told the object attributes (%TO) in force for the operations that follow, before each is drawn.
+     *
+     * <p>Does nothing unless a target keeps them.
+     *
+     * @param attributes the attributes in force, empty where none are
+     */
+    default void setObjectAttributes(final java.util.Map<String, java.util.List<String>> attributes) {
+    }
+
+    /**
      * Draw a circular aperture.
      *
      * @param center          the center point

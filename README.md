@@ -29,7 +29,7 @@ Then add the dependency:
 <dependency>
   <groupId>com.varnernet</groupId>
   <artifactId>gerb4j</artifactId>
-  <version>0.0.4</version>
+  <version>0.0.5</version>
 </dependency>
 ```
 
@@ -51,7 +51,7 @@ repositories {
 Then add the dependency:
 
 ```groovy
-implementation 'com.varnernet:gerb4j:0.0.4'
+implementation 'com.varnernet:gerb4j:0.0.5'
 ```
 
 > **Note:** GitHub Packages requires authentication even for public packages. You will need a

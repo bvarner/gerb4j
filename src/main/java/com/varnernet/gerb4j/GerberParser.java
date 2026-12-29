@@ -51,14 +51,49 @@ public class GerberParser extends BaseParser<Object> {
      * @throws GerberParseException if the input cannot be parsed
      */
     public static GerberContext parseString(final String gerberContent) {
-        String stripped = gerberContent.replaceAll("\\s+", "");
-        GerberParser parser = Parboiled.createParser(GerberParser.class);
-        ParsingResult<?> result =
-                new ReportingParseRunner<>(parser.Start()).run(stripped);
-        if (!result.matched) {
-            throw new GerberParseException("Failed to parse Gerber input");
+        // ── WHITESPACE OUT, KEEPING THE LINE EACH CHARACTER LEFT CAME FROM ─────────────────
+        final StringBuilder stripped = new StringBuilder(gerberContent.length());
+        final int[] lineOf = new int[gerberContent.length() + 1];
+        int line = 1;
+        for (int i = 0; i < gerberContent.length(); i++) {
+            final char c = gerberContent.charAt(i);
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r') {
+                if (c == '\n') {
+                    line++;
+                }
+                continue;
+            }
+            lineOf[stripped.length()] = line;
+            stripped.append(c);
         }
-        return (GerberContext) result.resultValue;
+        lineOf[stripped.length()] = line;
+
+        final GerberParser parser = Parboiled.createParser(GerberParser.class);
+        try {
+            final ParsingResult<?> result = new ReportingParseRunner<>(parser.Start()).run(stripped.toString());
+            if (result.matched) {
+                return (GerberContext) result.resultValue;
+            }
+
+            // ── WHERE READING STOPPED: THE STATEMENT THERE, AND ITS LINE ────────────────────
+            // Inside an extended command (an odd number of % before it) the statement is the whole %...*%;
+            // otherwise it runs from the end of the statement before to its own *.
+            final int at = result.parseErrors.isEmpty() ? 0
+                    : Math.min(result.parseErrors.get(0).getStartIndex(), stripped.length());
+            final boolean extended = stripped.substring(0, at).chars().filter(c -> c == '%').count() % 2 == 1;
+            int start = extended ? stripped.lastIndexOf("%", Math.max(at - 1, 0)) : stripped.lastIndexOf("*", at - 1) + 1;
+            if (!extended && start < stripped.length() && stripped.charAt(start) == '%') {
+                start++;
+            }
+            final int ends = extended ? stripped.indexOf("*%", at) : stripped.indexOf("*", at);
+            final int end = ends < 0 ? stripped.length() : ends + (extended ? 2 : 1);
+            throw new GerberParseException(start >= stripped.length()
+                    ? "The Gerber cannot be read to its end: it stops on line " + lineOf[start]
+                    + " in the middle of a statement"
+                    : "The Gerber cannot be read past line " + lineOf[start] + ": " + stripped.substring(start, end));
+        } finally {
+            CURRENT_PARSING_CONTEXT.remove();
+        }
     }
 
     /**
@@ -88,7 +123,9 @@ public class GerberParser extends BaseParser<Object> {
     // ── Grammar rules ─────────────────────────────────────────────────────────
 
     /**
-     * The start rule for parsing a Gerber file.
+     * The start rule for parsing a Gerber file: every statement, then M02 where the file has one, then the end of
+     * the input. A statement no rule reads stops the match there, and the parse fails rather than returning what
+     * came before it.
      *
      * @return the parsing rule
      */
@@ -143,6 +180,8 @@ public class GerberParser extends BaseParser<Object> {
                                 TO(),
                                 TD(),
                                 UnknownExtendedCommand())),
+                Optional(M02()),
+                EOI,
                 new Action() {
                     @Override
                     public boolean run(final Context context) {
@@ -1242,8 +1281,18 @@ public class GerberParser extends BaseParser<Object> {
                 });
     }
 
+    /**
+     * A contour of a region (§4.10): a D02 that starts it, then its segments. The statements that set how it is
+     * drawn may come before its first point as well as after it; KiCad 6 writes {@code G01}, or {@code G75} and
+     * {@code G02}, between {@code G36} and the first {@code D02}.
+     *
+     * @return the parsing rule
+     */
     Rule Contour() {
-        return Sequence(D02(), ZeroOrMore(FirstOf(D01(), G01(), G02(), G03(), G74(), G75())));
+        return Sequence(
+                ZeroOrMore(FirstOf(G01(), G02(), G03(), G74(), G75())),
+                D02(),
+                ZeroOrMore(FirstOf(D01(), G01(), G02(), G03(), G74(), G75())));
     }
 
     Rule G36() {

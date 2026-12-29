@@ -38,10 +38,6 @@ import java.util.List;
  * can reason about discrete features without having to decompose the fused {@link Area}.
  */
 public class AreaTarget extends AbstractGerberTarget {
-    /**
-     * Single fused shape: the boolean combination of all operations.
-     */
-    private final Area area = new Area();
 
     /**
      * Individual shapes with polarity metadata, for CAM consumers.
@@ -88,12 +84,23 @@ public class AreaTarget extends AbstractGerberTarget {
     // ── Results ───────────────────────────────────────────────────────────────
 
     /**
-     * Returns a defensive copy of the composite area of all operations rendered so far.
+     * Returns the composite area of all operations rendered so far: each shape added or subtracted in emission
+     * order, composed when it is asked for. A caller that wants only the shapes never pays for it: adding each shape
+     * to one {@link Area} as it was emitted grew dearer with every shape, and was most of reading a large copper
+     * layer for {@link #getShapes()}.
      *
-     * @return the composite area
+     * @return a new composite area
      */
     public Area getArea() {
-        return (Area) area.clone();
+        final Area area = new Area();
+        for (final PolarizedShape each : shapes) {
+            if (each.polarity() == basePolarity) {
+                area.add(new Area(each.shape()));
+            } else {
+                area.subtract(new Area(each.shape()));
+            }
+        }
+        return area;
     }
 
     /**
@@ -109,8 +116,8 @@ public class AreaTarget extends AbstractGerberTarget {
     // ── Core composition ──────────────────────────────────────────────────────
 
     /**
-     * Applies the current aperture transform to {@code shape}, records it in the {@link
-     * PolarizedShape} list, and boolean-adds or subtracts it from the composite area.
+     * Applies the current aperture transform to {@code shape} and records it in the {@link
+     * PolarizedShape} list, from which the composite area is made when asked for.
      *
      * @param shape    the shape to compose
      * @param polarity the polarity of the shape
@@ -119,11 +126,6 @@ public class AreaTarget extends AbstractGerberTarget {
         Shape transformed =
                 (currentTransform != null) ? currentTransform.createTransformedShape(shape) : shape;
         shapes.add(new PolarizedShape(transformed, polarity, objectAttributes));
-        if (polarity == basePolarity) {
-            area.add(new Area(transformed));
-        } else {
-            area.subtract(new Area(transformed));
-        }
     }
 
     // ── Flash operations (D03) ────────────────────────────────────────────────

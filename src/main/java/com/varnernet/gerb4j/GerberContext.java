@@ -191,13 +191,14 @@ public final class GerberContext {
     // ── Unit / format ─────────────────────────────────────────────────────────
 
     /**
-     * Sets the measurement mode for the Gerber file.
+     * Sets the measurement mode for the Gerber file. Setting the mode it already has changes nothing: a legacy file
+     * may say it twice, as {@code G70*} and {@code %MOIN*%}.
      *
      * @param mode the measurement mode (MM or IN)
-     * @throws IllegalStateException if the mode has already been set
+     * @throws IllegalStateException if another mode has already been set
      */
     public void setMode(final Mode mode) {
-        if (this.unit != null) {
+        if (this.unit != null && this.unit != mode) {
             throw new IllegalStateException("Mode may not be changed once set.");
         }
         this.unit = mode;

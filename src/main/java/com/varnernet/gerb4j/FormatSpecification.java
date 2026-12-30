@@ -16,9 +16,10 @@ public class FormatSpecification {
      */
     private static final int MAX_LEADING_DIGITS = 6;
     /**
-     * Minimum trailing digits for coordinate format.
+     * Minimum trailing digits for coordinate format. Six is the current format; fewer is low resolution, deprecated
+     * since revision 2015.06 (§8.2.1.3), and read because legacy files hold it.
      */
-    private static final int MIN_TRAILING_DIGITS = 5;
+    private static final int MIN_TRAILING_DIGITS = 1;
     /**
      * Maximum trailing digits for coordinate format.
      */

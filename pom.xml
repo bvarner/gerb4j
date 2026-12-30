@@ -21,7 +21,7 @@
   </licenses>
 
   <properties>
-    <revision>0.0.6</revision>
+    <revision>0.0.7</revision>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>21</maven.compiler.release>
   </properties>
@@ -83,6 +83,12 @@
           <artifactId>asm-util</artifactId>
         </exclusion>
       </exclusions>
+    </dependency>
+    <!-- A Gerber job file is JSON -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.23.1</version>
     </dependency>
     <!-- Force ASM 9.7.1 so parboiled can read Java 21 (class file v65) bytecode at runtime -->
     <dependency>

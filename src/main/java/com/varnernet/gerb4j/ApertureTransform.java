@@ -1,6 +1,7 @@
 package com.varnernet.gerb4j;
 
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
 
 /**
  * Immutable value object that groups the three load-transform parameters — mirroring (LM), rotation
@@ -90,6 +91,36 @@ public record ApertureTransform(Mirror mirroring, double rotation, double scalin
             }
         }
         return t;
+    }
+
+    /**
+     * This transformation round {@code origin}, the point an aperture is flashed at, rather than round the origin of
+     * the file: "The apertures are mirrored/rotated/scaled around the flash point" (the Gerber specification, 4.9.1).
+     *
+     * @param origin the point the aperture is mirrored, rotated and scaled round
+     * @return an {@link AffineTransform} encoding this transformation round that point
+     */
+    public AffineTransform toAffineTransformAbout(final Point2D origin) {
+        final AffineTransform about = AffineTransform.getTranslateInstance(origin.getX(), origin.getY());
+        about.concatenate(toAffineTransform());
+        about.translate(-origin.getX(), -origin.getY());
+        return about;
+    }
+
+    /**
+     * This transformation applied to an object made under {@code inner}: a block flashed under this one is
+     * transformed whole (the Gerber specification, 4.11.1), so each object it holds is transformed by {@code inner}
+     * first, as it was made, and by this after it. Mirrored along one axis, the rotation the object was made under
+     * turns the other way, as its arcs do.
+     *
+     * @param inner the transformation the object was made under
+     * @return the one transformation that does both, mirroring before rotation as every transformation does
+     */
+    public ApertureTransform applyTo(final ApertureTransform inner) {
+        return new ApertureTransform(
+                mirroring.combinedWith(inner.mirroring),
+                rotation + (shouldFlipArcDirection() ? -inner.rotation : inner.rotation),
+                scaling * inner.scaling);
     }
 
     /**

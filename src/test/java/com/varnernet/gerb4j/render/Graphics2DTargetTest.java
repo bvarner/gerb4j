@@ -256,49 +256,37 @@ public class Graphics2DTargetTest extends RendererTestBase {
 
     // ===== Transformation Tests =====
 
+    // The aperture is mirrored, rotated and scaled round the point it is flashed at (the Gerber specification, 4.9.1).
+
     @Test
     public void testSetTransformation_Rotation() {
-        // Note: Rotation is applied around the origin (0,0), not the image center
-        // So shapes at arbitrary coordinates may end up outside the visible area
-        // This test verifies the operation doesn't crash
         target.setTransformation(45.0, null, Mirror.NONE);
         target.drawRectangle(new Point2D.Double(100, 100), 40, 20, 0.0, Polarity.DARK);
-
-        // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
 
-        // Just verify it renders without exception
-        // (The actual location depends on rotation around origin)
+        assertTrue("Center should stay black", isBlack(100, 100));
+        assertTrue("Along the turned length should be black", isBlack(112, 112));
+        assertFalse("Along the unturned length should be white", isBlack(118, 100));
     }
 
     @Test
     public void testSetTransformation_Scaling() {
-        // Scaling is applied relative to the origin
-        // With 2x scaling at (100, 100), the shape appears at (200, 200) - outside visible area
-        // This test verifies the operation doesn't crash
         target.setTransformation(null, 2.0, Mirror.NONE);
         target.drawCircle(new Point2D.Double(100, 100), 10, 0.0, Polarity.DARK);
-
-        // Flush Graphics2D to ensure changes are written to BufferedImage
         flushGraphics();
 
-        // Just verify it renders without exception
-        // (Scaled shapes may be outside visible area depending on scale factor and coordinates)
+        assertTrue("Center should stay black", isBlack(100, 100));
+        assertTrue("Twice the radius out should be black", isBlack(108, 100));
     }
 
     @Test
     public void testSetTransformation_MirrorX() {
-        // Mirror.X applies scale(-1, 1) which flips around the Y axis at origin
-        // Shapes at arbitrary coordinates may end up outside the visible area
-        // This test verifies the operation doesn't crash
         target.setTransformation(null, 1.0, Mirror.X);
-        target.drawCircle(new Point2D.Double(50, 100), 10, 0.0, Polarity.DARK);
-
-        // Flush Graphics2D to ensure changes are written to BufferedImage
+        target.drawPolygon(new Point2D.Double(50, 100), 3, 40, 0.0, Polarity.DARK);
         flushGraphics();
 
-        // Just verify it renders without exception
-        // (Mirrored shapes may be outside visible area depending on coordinates)
+        assertTrue("The corner mirrored to the left should be black", isBlack(36, 100));
+        assertFalse("The corner it had on the right should be white", isBlack(64, 100));
     }
 
     @Test

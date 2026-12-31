@@ -1,10 +1,13 @@
 package com.varnernet.gerb4j.render;
 
 import com.varnernet.gerb4j.Aperture;
+import com.varnernet.gerb4j.ApertureTransform;
+import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.QuadrantMode;
 
 import java.awt.Shape;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
@@ -26,6 +29,9 @@ import java.util.List;
  *       template methods that select between the stroked (circular aperture) and swept-region
  *       (non-circular aperture) strategies. This rule is identical for every target and must not
  *       diverge between implementations.
+ *   <li><b>Aperture transformation</b> — the mirroring, rotation and scaling (LM, LR, LS) in force,
+ *       applied to the aperture: round the point it is flashed at, and along a stroke. Never to a
+ *       region (the Gerber specification, 4.9.1).
  * </ul>
  *
  * <h2>Template method pattern</h2>
@@ -42,17 +48,63 @@ import java.util.List;
  */
 public abstract class AbstractGerberTarget implements GerberOutputTarget {
 
+    /** The transformation (LM, LR, LS) the aperture of what is drawn next is under. */
+    private ApertureTransform transformation = ApertureTransform.IDENTITY;
+
     /**
      * Default constructor for subclasses.
      */
     protected AbstractGerberTarget() {
     }
 
+    // ── Aperture transformation (LM, LR, LS) ──────────────────────────────────
+
+    /**
+     * Mirrors, rotates and scales the aperture of what is drawn next, round the point it is flashed
+     * at, and along a stroke, whose path stays where it is drawn. A region has no aperture and is
+     * never transformed (the Gerber specification, 4.9.1).
+     *
+     * <p>{@code final} — how a transformation is applied must be identical for every target.
+     */
+    @Override
+    public final void setTransformation(final Double rotationDegrees, final Double scaleFactor, final Mirror mirroring) {
+        transformation = new ApertureTransform(mirroring, rotationDegrees, scaleFactor);
+    }
+
+    /**
+     * Draws what comes next with its aperture as it is defined.
+     */
+    @Override
+    public final void clearTransformation() {
+        transformation = ApertureTransform.IDENTITY;
+    }
+
+    /**
+     * The transformation in force, round the point a flash is drawn at.
+     *
+     * @param flashPoint where the aperture is flashed, in the coordinates it is drawn in
+     * @return the transformation round that point
+     */
+    protected final AffineTransform getTransformationAbout(final Point2D flashPoint) {
+        return transformation.toAffineTransformAbout(flashPoint);
+    }
+
+    /**
+     * The width an aperture with no cross-section shape of its own strokes, which is round: scaled
+     * by the transformation in force, which cannot otherwise change it.
+     *
+     * @param aperture the aperture stroked
+     * @return its stroke width, scaled
+     */
+    protected final double getStrokeWidth(final Aperture aperture) {
+        return aperture.getStrokeWidth() * transformation.scaling();
+    }
+
     // ── Aperture dispatch (final template methods) ────────────────────────────
 
     /**
      * Dispatches to stroked or swept-region rendering based on whether the aperture has an explicit
-     * cross-section shape.
+     * cross-section shape, which is swept as the transformation in force makes it.
      *
      * <p>{@code final} — the dispatch rule must be identical for every target.
      *
@@ -64,7 +116,8 @@ public abstract class AbstractGerberTarget implements GerberOutputTarget {
     public final void drawPath(final Path2D.Double path, final Aperture aperture, final Polarity polarity) {
         Shape apertureShape = aperture.getApertureShape();
         if (apertureShape != null) {
-            renderPathSweptRegion(path, apertureShape, polarity);
+            renderPathSweptRegion(
+                    path, transformation.toAffineTransform().createTransformedShape(apertureShape), polarity);
         } else {
             renderPathStroked(path, aperture, polarity);
         }
@@ -95,7 +148,9 @@ public abstract class AbstractGerberTarget implements GerberOutputTarget {
         Shape apertureShape = aperture.getApertureShape();
         if (apertureShape != null) {
             renderArcSweptRegion(
-                    startPoint, endPoint, centerOffset, apertureShape, polarity, clockwise, quadrantMode);
+                    startPoint, endPoint, centerOffset,
+                    transformation.toAffineTransform().createTransformedShape(apertureShape),
+                    polarity, clockwise, quadrantMode);
         } else {
             renderArcStroked(
                     startPoint, endPoint, centerOffset, aperture, polarity, clockwise, quadrantMode);

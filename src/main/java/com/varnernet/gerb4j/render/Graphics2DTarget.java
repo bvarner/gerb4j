@@ -1,9 +1,7 @@
 package com.varnernet.gerb4j.render;
 
 import com.varnernet.gerb4j.Aperture;
-import com.varnernet.gerb4j.ApertureTransform;
 import com.varnernet.gerb4j.ArcGeometry;
-import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.QuadrantMode;
 
@@ -41,7 +39,6 @@ public class Graphics2DTarget extends AbstractGerberTarget {
     private final Color darkColor;
     private final Color clearColor;
     private AffineTransform baseTransform;
-    private AffineTransform currentTransform;
     // Store bounds for coordinate transformation
     private final double minX;
     private final double maxY;
@@ -118,7 +115,6 @@ public class Graphics2DTarget extends AbstractGerberTarget {
         this.minX = minX;
         this.maxY = maxY;
         this.baseTransform = g2d.getTransform();
-        this.currentTransform = new AffineTransform(baseTransform);
         if (maxY > Double.NEGATIVE_INFINITY) {
             applyCoordinateTransform();
         }
@@ -143,16 +139,17 @@ public class Graphics2DTarget extends AbstractGerberTarget {
         AffineTransform newBase = new AffineTransform(baseTransform);
         newBase.concatenate(t);
         baseTransform = newBase;
-        currentTransform = new AffineTransform(newBase);
         g2d.setTransform(baseTransform);
     }
 
     // ── Flash operations (D03) ────────────────────────────────────────────────
+    // Each is drawn at the point its aperture is flashed, and transformed round that point.
     @Override
     public void drawCircle(
             final Point2D center, final double diameter, final double rotationDegrees, final Polarity polarity) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
+        g2d.transform(getTransformationAbout(new Point2D.Double(center.getX() * scale, center.getY() * scale)));
         setColor(polarity);
         AffineTransform shapeT = new AffineTransform();
         if (rotationDegrees != 0) {
@@ -173,7 +170,8 @@ public class Graphics2DTarget extends AbstractGerberTarget {
     public void drawRectangle(
             final Point2D center, final double width, final double height, final double rotationDegrees, final Polarity polarity) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
+        g2d.transform(getTransformationAbout(new Point2D.Double(center.getX() * scale, center.getY() * scale)));
         setColor(polarity);
         if (rotationDegrees != 0) {
             g2d.transform(
@@ -192,7 +190,8 @@ public class Graphics2DTarget extends AbstractGerberTarget {
     public void drawObround(
             final Point2D center, final double width, final double height, final double rotationDegrees, final Polarity polarity) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
+        g2d.transform(getTransformationAbout(new Point2D.Double(center.getX() * scale, center.getY() * scale)));
         setColor(polarity);
         if (rotationDegrees != 0) {
             g2d.transform(
@@ -220,7 +219,8 @@ public class Graphics2DTarget extends AbstractGerberTarget {
     public void drawPolygon(
             final Point2D center, final int numVertices, final double diameter, final double rotationDegrees, final Polarity polarity) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
+        g2d.transform(getTransformationAbout(new Point2D.Double(center.getX() * scale, center.getY() * scale)));
         setColor(polarity);
         double radius = diameter * scale / 2.0;
         double startAngle = Math.toRadians(rotationDegrees);
@@ -249,9 +249,9 @@ public class Graphics2DTarget extends AbstractGerberTarget {
     @Override
     protected void renderPathStroked(final Path2D.Double path, final Aperture aperture, final Polarity polarity) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
         setColor(polarity);
-        float strokeWidth = (float) (aperture.getStrokeWidth() * scale);
+        float strokeWidth = (float) (getStrokeWidth(aperture) * scale);
         g2d.setStroke(
                 new BasicStroke(
                         strokeWidth > 0 ? strokeWidth : 1.0f, aperture.getCapStyle(), aperture.getJoinStyle()));
@@ -271,7 +271,7 @@ public class Graphics2DTarget extends AbstractGerberTarget {
     @Override
     protected void renderPathSweptRegion(final Path2D.Double path, final Shape apertureShape, final Polarity polarity) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
         setColor(polarity);
         List<double[]> vertices = getShapeVertices(apertureShape, 0.01);
         PathIterator it = path.getPathIterator(null);
@@ -319,7 +319,7 @@ public class Graphics2DTarget extends AbstractGerberTarget {
     @Override
     public void drawRegion(final Path2D.Double region, final Polarity polarity) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
         setColor(polarity);
         AffineTransform scaleT = new AffineTransform();
         scaleT.scale(scale, scale);
@@ -342,11 +342,11 @@ public class Graphics2DTarget extends AbstractGerberTarget {
             final boolean clockwise,
             final QuadrantMode quadrantMode) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
         setColor(polarity);
         ArcGeometry geom = new ArcGeometry(startPoint, endPoint, centerOffset, clockwise, quadrantMode);
         // Negate angles: Gerber angles are CCW in Y-up; Arc2D draws CCW in Y-down
-        // so negating converts correctly, matching the Y-flip on currentTransform.
+        // so negating converts correctly, matching the Y-flip on baseTransform.
         Arc2D.Double arc =
                 new Arc2D.Double(
                         geom.centerX * scale - geom.radius * scale,
@@ -356,7 +356,7 @@ public class Graphics2DTarget extends AbstractGerberTarget {
                         Math.toDegrees(-geom.startAngle),
                         Math.toDegrees(-geom.angularExtent),
                         Arc2D.OPEN);
-        float strokeWidth = (float) (aperture.getStrokeWidth() * scale);
+        float strokeWidth = (float) (getStrokeWidth(aperture) * scale);
         g2d.setStroke(
                 new BasicStroke(
                         strokeWidth > 0 ? strokeWidth : 1.0f, aperture.getCapStyle(), aperture.getJoinStyle()));
@@ -377,7 +377,7 @@ public class Graphics2DTarget extends AbstractGerberTarget {
             final boolean clockwise,
             final QuadrantMode quadrantMode) {
         AffineTransform saved = g2d.getTransform();
-        g2d.setTransform(currentTransform);
+        g2d.setTransform(baseTransform);
         setColor(polarity);
         ArcGeometry geom = new ArcGeometry(startPoint, endPoint, centerOffset, clockwise, quadrantMode);
         List<double[]> vertices = getShapeVertices(apertureShape, 0.01);
@@ -394,19 +394,6 @@ public class Graphics2DTarget extends AbstractGerberTarget {
             prevY = curY;
         }
         g2d.setTransform(saved);
-    }
-
-    // ── Transform (LM/LR/LS) ─────────────────────────────────────────────────
-    @Override
-    public void setTransformation(final Double rotationDegrees, final Double scaleFactor, final Mirror mirroring) {
-        ApertureTransform t = new ApertureTransform(mirroring, rotationDegrees, scaleFactor);
-        currentTransform = new AffineTransform(baseTransform);
-        currentTransform.concatenate(t.toAffineTransform());
-    }
-
-    @Override
-    public void clearTransformation() {
-        currentTransform = new AffineTransform(baseTransform);
     }
 
     // ── Utilities ─────────────────────────────────────────────────────────────

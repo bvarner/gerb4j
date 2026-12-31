@@ -181,22 +181,24 @@ public abstract class Aperture {
     }
 
     /**
-     * Expand {@code extents} to encompass this aperture when flashed at ({@code x}, {@code y}) with
-     * the given block transform.
+     * Expand {@code extents} to encompass this aperture when flashed at ({@code x}, {@code y}) under
+     * the given transformation.
      *
-     * <p>The default implementation translates {@link #getBounds()} by the flash point. When {@link
-     * #getBounds()} returns {@code null} the flash point itself is used as a zero-size extent. {@link
-     * BlockAperture} overrides this to recurse into its child operations via the injected {@code
-     * BoundsExpander} callback.
+     * <p>The default implementation transforms {@link #getBounds()} and translates it by the flash
+     * point. When {@link #getBounds()} returns {@code null} the flash point itself is used as a
+     * zero-size extent. {@link BlockAperture} overrides this to recurse into its child operations via
+     * the injected {@code BoundsExpander} callback.
      *
      * @param x         Flash X in world coordinates.
      * @param y         Flash Y in world coordinates.
-     * @param transform Block-level affine transform already applied to produce ({@code x},{@code y}).
+     * @param transform The mirroring, rotation and scaling the aperture is flashed under, round its
+     *                  origin.
      * @param extents   Running [minX, maxX, minY, maxY] array updated in place.
      */
     public void expandFlashBounds(final double x, final double y, final AffineTransform transform, final double[] extents) {
         Rectangle2D localBounds = getBounds();
         if (localBounds != null) {
+            localBounds = transform.createTransformedShape(localBounds).getBounds2D();
             extents[0] = Math.min(extents[0], x + localBounds.getMinX());
             extents[1] = Math.max(extents[1], x + localBounds.getMaxX());
             extents[2] = Math.min(extents[2], y + localBounds.getMinY());

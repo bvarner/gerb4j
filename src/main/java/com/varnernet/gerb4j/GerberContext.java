@@ -1022,8 +1022,10 @@ public final class GerberContext {
 
                     if (op.getType() == DrawingOperation.Type.FLASH) {
                         if (aperture != null) {
-                            aperture.expandFlashBounds(
-                                    x, y, op.getApertureTransform().toAffineTransform(), extents);
+                            // Its aperture is transformed as it was made, then as the block it is in
+                            AffineTransform flashTransform = new AffineTransform(blockTransform);
+                            flashTransform.concatenate(op.getApertureTransform().toAffineTransform());
+                            aperture.expandFlashBounds(x, y, flashTransform, extents);
                         } else {
                             expandPointExtent(x, y, 0, extents);
                         }
@@ -1166,17 +1168,13 @@ public final class GerberContext {
             final GerberOutputTarget target,
             final ApertureTransform outerTransform) {
 
-        AffineTransform blockTransform = outerTransform.toAffineTransform();
-        boolean flipArcDirection = outerTransform.shouldFlipArcDirection();
-
         List<GerberOperation> allItems = new ArrayList<>();
-        flattenTopLevel(items, allItems, dx, dy, blockTransform, flipArcDirection);
+        flattenTopLevel(items, allItems, dx, dy, outerTransform);
 
         Path2D.Double currentPath = new Path2D.Double();
         String lastApertureId = null;
         // The operation whose transformation (LS, LR, LM) the pending path was drawn under.
         DrawingOperation pathOp = null;
- pathOp = null;
         Polarity currentPathPol = Polarity.DARK;
         Point2D renderCurrentPt = new Point2D.Double(dx, dy);
         // The object attributes of whatever is being drawn. A path is drawn when it is flushed, so it
@@ -1322,20 +1320,25 @@ public final class GerberContext {
      * each repetition's coordinates. AB blocks (BlockAperture) are handled at render time via
      * recursive renderItems().
      *
-     * @param source         the source list of operations
-     * @param result         the result list to append to
-     * @param baseDx         the base x offset
-     * @param baseDy         the base y offset
-     * @param blockTransform the block transform
-     * @param flipArcDir     whether to flip arc direction
+     * <p>A block flashed under a transformation (LM, LR, LS) is transformed whole (the Gerber
+     * specification, 4.11.1): where each object it holds is, and the aperture each is drawn with. A
+     * region has no aperture, so only its contour is transformed.
+     *
+     * @param source              the source list of operations
+     * @param result              the result list to append to
+     * @param baseDx              the base x offset
+     * @param baseDy              the base y offset
+     * @param blockTransformation the transformation the block is flashed under; the identity at the
+     *                            top level
      */
     private void flattenTopLevel(
             final List<GerberOperation> source,
             final List<GerberOperation> result,
             final double baseDx,
             final double baseDy,
-            final AffineTransform blockTransform,
-            final boolean flipArcDir) {
+            final ApertureTransform blockTransformation) {
+        AffineTransform blockTransform = blockTransformation.toAffineTransform();
+        boolean flipArcDir = blockTransformation.shouldFlipArcDirection();
         for (GerberOperation obj : source) {
             switch (obj) {
                 case DrawingOperation op -> {
@@ -1362,7 +1365,7 @@ public final class GerberContext {
                                         op.getApertureId(),
                                         new Point2D.Double(transformed.getX() + baseDx, transformed.getY() + baseDy),
                                         op.getPolarity(),
-                                        op.getApertureTransform(),
+                                        blockTransformation.applyTo(op.getApertureTransform()),
                                         transformedInterp,
                                         clockwise,
                                         op.getQuadrantMode(),
@@ -1389,8 +1392,7 @@ public final class GerberContext {
                                     result,
                                     baseDx + x * stepI,
                                     baseDy + y * stepJ,
-                                    blockTransform,
-                                    flipArcDir);
+                                    blockTransformation);
                         }
                     }
                 }

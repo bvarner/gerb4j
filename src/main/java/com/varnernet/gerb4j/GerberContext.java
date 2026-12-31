@@ -17,6 +17,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Stack;
 import java.util.logging.Logger;
 
@@ -1173,6 +1174,9 @@ public final class GerberContext {
 
         Path2D.Double currentPath = new Path2D.Double();
         String lastApertureId = null;
+        // The operation whose transformation (LS, LR, LM) the pending path was drawn under.
+        DrawingOperation pathOp = null;
+ pathOp = null;
         Polarity currentPathPol = Polarity.DARK;
         Point2D renderCurrentPt = new Point2D.Double(dx, dy);
         // The object attributes of whatever is being drawn. A path is drawn when it is flushed, so it
@@ -1187,6 +1191,7 @@ public final class GerberContext {
                     flushPath(currentPath, lastApertureId, currentPathPol, target);
                     currentPath = new Path2D.Double();
                     lastApertureId = null;
+                    pathOp = null;
                     inForce = region.getObjectAttributes();
                     target.setObjectAttributes(inForce);
 
@@ -1201,6 +1206,7 @@ public final class GerberContext {
                         flushPath(currentPath, lastApertureId, currentPathPol, target);
                         currentPath = new Path2D.Double();
                         lastApertureId = null;
+                        pathOp = null;
                         inForce = op.getObjectAttributes();
                         target.setObjectAttributes(inForce);
                     }
@@ -1221,6 +1227,17 @@ public final class GerberContext {
                     }
                     Point2D point = new Point2D.Double(rawPoint.getX(), rawPoint.getY());
 
+                    // A path is drawn when it is flushed, so it is flushed before the target is told
+                    // a different transformation, and a draw under another starts its own path.
+                    if (pathOp != null
+                            && !(Objects.equals(pathOp.getRotation(), op.getRotation())
+                                    && Objects.equals(pathOp.getScaling(), op.getScaling())
+                                    && Objects.equals(pathOp.getMirroring(), op.getMirroring()))) {
+                        flushPath(currentPath, lastApertureId, currentPathPol, target);
+                        currentPath = new Path2D.Double();
+                        lastApertureId = null;
+                        pathOp = null;
+                    }
                     target.setTransformation(op.getRotation(), op.getScaling(), op.getMirroring());
 
                     switch (op.getType()) {
@@ -1228,6 +1245,7 @@ public final class GerberContext {
                             flushPath(currentPath, lastApertureId, currentPathPol, target);
                             currentPath = new Path2D.Double();
                             lastApertureId = null;
+                            pathOp = null;
 
                             aperture.renderFlash(point, target, op.getPolarity(), op.getApertureTransform());
                             renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
@@ -1238,6 +1256,7 @@ public final class GerberContext {
                                 flushPath(currentPath, lastApertureId, currentPathPol, target);
                                 currentPath = new Path2D.Double();
                                 lastApertureId = null;
+                                pathOp = null;
 
                                 target.drawArc(
                                         new Point2D.Double(renderCurrentPt.getX(), renderCurrentPt.getY()),
@@ -1256,6 +1275,7 @@ public final class GerberContext {
                                 currentPath.lineTo(point.getX(), point.getY());
                                 renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
                                 lastApertureId = op.getApertureId();
+                                pathOp = op;
                             }
                             break;
 
@@ -1266,6 +1286,7 @@ public final class GerberContext {
                             currentPathPol = op.getPolarity();
                             renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
                             lastApertureId = op.getApertureId();
+                            pathOp = op;
                             break;
                         default:
                             throw new IllegalStateException("Unknown operation type: " + op.getType());

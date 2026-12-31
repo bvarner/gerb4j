@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Stack;
 import java.util.logging.Logger;
 
 /**
@@ -30,7 +29,6 @@ import java.util.logging.Logger;
  *   <li>Aperture and macro dictionaries
  *   <li>Format specification and unit
  *   <li>Current graphics state (point, aperture, polarity, transform)
- *   <li>Graphics-state save/restore stack
  *   <li>Operation recording and scoping (AB / SR blocks)
  *   <li>Region building (G36/G37)
  *   <li>Bounds computation
@@ -63,16 +61,11 @@ public final class GerberContext {
 
     /**
      * Global aperture dictionary. Aperture definitions (AD, AB) accumulate here across the entire
-     * file and are <strong>not</strong> affected by graphics-state save/restore.
+     * file.
      */
     private final Map<String, Aperture> apertureDictionary;
 
     private final Map<String, MacroDefinition> macroDictionary;
-
-    /**
-     * Graphics state stack (per Ucamco specification page 15).
-     */
-    private final Stack<GraphicsState> stateStack;
 
     /**
      * Top-level operation list — DrawingOperation, RegionPath, or BlockOperation.
@@ -152,7 +145,6 @@ public final class GerberContext {
         this.scaling = null;
         this.apertureDictionary = new HashMap<>();
         this.macroDictionary = new HashMap<>();
-        this.stateStack = new Stack<>();
         this.topLevelOperations = new ArrayList<>();
         this.regions = new ArrayList<>();
         this.operationScopeStack = new ArrayDeque<>();
@@ -367,6 +359,14 @@ public final class GerberContext {
         } else {
             this.currentPoint.setLocation(x, y);
         }
+    }
+
+    /**
+     * Leaves the current point undefined, as it is at the start of a file, after a block aperture
+     * definition (§4.11) and after an SR statement (§4.12).
+     */
+    public void clearCurrentPoint() {
+        this.currentPoint = null;
     }
 
     // ── Interpolation mode ────────────────────────────────────────────────────
@@ -628,39 +628,6 @@ public final class GerberContext {
      */
     public List<GerberOperation> getTopLevelOperations() {
         return new ArrayList<>(topLevelOperations);
-    }
-
-    // ── Graphics state stack ──────────────────────────────────────────────────
-
-    /**
-     * Push graphics state onto the stack (for block entry).
-     */
-    public void pushGraphicsState() {
-        stateStack.push(snapshotState());
-    }
-
-    /**
-     * Pop graphics state from the stack (for block exit).
-     */
-    public void popGraphicsState() {
-        if (!stateStack.isEmpty()) {
-            restoreFromState(stateStack.pop());
-        }
-    }
-
-    private GraphicsState snapshotState() {
-        return new GraphicsState(
-                currentPoint, currentApertureId, polarity, mirroring, rotation, scaling);
-    }
-
-    private void restoreFromState(final GraphicsState state) {
-        Point2D sp = state.currentPoint();
-        this.currentPoint = sp != null ? new Point2D.Double(sp.getX(), sp.getY()) : null;
-        this.currentApertureId = state.currentApertureId();
-        this.polarity = state.polarity();
-        this.mirroring = state.mirroring();
-        this.rotation = state.rotation();
-        this.scaling = state.scaling();
     }
 
     // ── Region building ───────────────────────────────────────────────────────

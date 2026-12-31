@@ -1350,7 +1350,6 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(final Context context) {
                         GerberContext ctx = CURRENT_PARSING_CONTEXT.get();
                         if (ctx != null) {
-                            ctx.pushGraphicsState();
                             ctx.pushOperationScope();
                         }
                         return true;
@@ -1366,7 +1365,8 @@ public class GerberParser extends BaseParser<Object> {
                             java.util.List<GerberOperation> ops = ctx.popOperationScope();
                             // Strip "D" prefix from the aperture identifier
                             String id = blockId.get() != null ? blockId.get().substring(1) : null;
-                            ctx.popGraphicsState();
+                            // The graphics state remains as the block left it, except the current point (§4.11)
+                            ctx.clearCurrentPoint();
                             if (id != null) {
                                 // Register in the global aperture dictionary
                                 ctx.addAperture(id, new BlockAperture(id, ops));
@@ -1398,8 +1398,7 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(final Context context) {
                         GerberContext ctx = CURRENT_PARSING_CONTEXT.get();
                         if (ctx != null) {
-                            // SR blocks do NOT save/restore graphics state per the Gerber spec.
-                            // Only push an operation scope to collect the block's operations.
+                            // An SR statement collects its operations in a block of their own (§4.12)
                             ctx.pushOperationScope();
                         }
                         return true;
@@ -1422,6 +1421,8 @@ public class GerberParser extends BaseParser<Object> {
                                 block.addOperation(op);
                             }
                             ctx.recordBlockOperation(block);
+                            // The current point is undefined after an SR statement (§4.12)
+                            ctx.clearCurrentPoint();
                         }
                         return true;
                     }

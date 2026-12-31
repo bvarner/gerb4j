@@ -38,6 +38,23 @@ public enum Mirror {
     }
 
     /**
+     * This mirroring and another, one after the other. The signs of the x coordinates are inverted when one of them
+     * inverts them and the other does not, and so are the signs of the y coordinates: mirroring along X twice is no
+     * mirroring.
+     *
+     * @param other the other mirroring
+     * @return the one mirroring that does both
+     */
+    public Mirror combinedWith(final Mirror other) {
+        final boolean invertsX = (this == X || this == XY) != (other == X || other == XY);
+        final boolean invertsY = (this == Y || this == XY) != (other == Y || other == XY);
+        if (invertsX) {
+            return invertsY ? XY : X;
+        }
+        return invertsY ? Y : NONE;
+    }
+
+    /**
      * Parse a mirror value from the Gerber specification code.
      *
      * @param code the Gerber code (N, X, Y, or XY)

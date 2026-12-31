@@ -233,6 +233,50 @@ public class ApertureTransformTest {
         assertNotEquals("not a transform", a);
     }
 
+    // ── applyTo / toAffineTransformAbout ────────────────────────────────────────
+
+    @Test
+    public void applyTo_isTheInnerTransformationThenTheOuter_forEveryMirroring() {
+        for (Mirror outerMirror : Mirror.values()) {
+            for (Mirror innerMirror : Mirror.values()) {
+                ApertureTransform outer = new ApertureTransform(outerMirror, 30.0, 2.0);
+                ApertureTransform inner = new ApertureTransform(innerMirror, 10.0, 0.5);
+                AffineTransform both = outer.toAffineTransform();
+                both.concatenate(inner.toAffineTransform());
+
+                double[] expected = new double[6];
+                double[] composed = new double[6];
+                both.getMatrix(expected);
+                outer.applyTo(inner).toAffineTransform().getMatrix(composed);
+
+                for (int i = 0; i < expected.length; i++) {
+                    assertEquals(outerMirror + " applied to " + innerMirror, expected[i], composed[i], TOL);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void applyTo_ofTheIdentity_isTheInnerTransformation() {
+        ApertureTransform inner = new ApertureTransform(Mirror.Y, 10.0, 0.5);
+        assertEquals(inner, ApertureTransform.IDENTITY.applyTo(inner));
+    }
+
+    @Test
+    public void toAffineTransformAbout_leavesThePointWhereItIs() {
+        Point2D flashPoint = new Point2D.Double(5, 3);
+        AffineTransform about = new ApertureTransform(Mirror.X, 90.0, 2.0).toAffineTransformAbout(flashPoint);
+
+        Point2D stays = about.transform(flashPoint, null);
+        Point2D oneRight = about.transform(new Point2D.Double(6, 3), null);
+
+        assertEquals(5.0, stays.getX(), TOL);
+        assertEquals(3.0, stays.getY(), TOL);
+        // Mirrored to the left, turned to point down, and twice as far.
+        assertEquals(5.0, oneRight.getX(), TOL);
+        assertEquals(1.0, oneRight.getY(), TOL);
+    }
+
     // ── toString ────────────────────────────────────────────────────────────────
 
     @Test

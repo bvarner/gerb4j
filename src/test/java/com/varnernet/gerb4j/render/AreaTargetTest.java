@@ -247,16 +247,16 @@ public class AreaTargetTest {
     // ── setTransformation / clearTransformation ───────────────────────────────
 
     @Test
-    public void setTransformation_rotation90_shiftsCircle() {
-        // Draw a circle at (1,0) — after 90° CCW rotation it should be at (0,1)
-        // We use a rectangle so the rotation is detectable
+    public void setTransformation_rotation90_turnsTheRectangleRoundWhereItIsFlashed() {
+        // The aperture is rotated round the flash point (the Gerber specification, 4.9.1)
         target.setTransformation(90.0, 1.0, com.varnernet.gerb4j.Mirror.NONE);
         target.drawRectangle(new Point2D.Double(1.0, 0.0), 2.0, 0.5, 0.0, Polarity.DARK);
         target.clearTransformation();
 
         Area area = target.getArea();
-        // After 90° CCW, the rectangle centre moves from (1,0) to (0,1)
-        assertTrue("Rotated rectangle should contain (0,1)", area.contains(0.0, 1.0));
+        assertTrue("Turned to stand up at (1,0)", area.contains(1.0, 0.9));
+        assertFalse("No longer lying along x", area.contains(1.9, 0.0));
+        assertFalse("Not turned round the origin", area.contains(0.0, 1.0));
     }
 
     @Test

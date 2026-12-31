@@ -130,7 +130,10 @@ public interface GerberOutputTarget {
     void drawRegion(java.awt.geom.Path2D.Double region, Polarity polarity);
 
     /**
-     * Set current transformation state for subsequent draws.
+     * Set current transformation state for subsequent draws: the mirroring, rotation and scaling of
+     * the aperture, round the point it is flashed at and along a stroke. A region is not transformed
+     * (the Gerber specification, 4.9.1). Inside a block flashed under a transformation, it is the
+     * block's transformation applied to the one the object was made under.
      *
      * @param rotationDegrees the rotation in degrees
      * @param scaleFactor     the scale factor

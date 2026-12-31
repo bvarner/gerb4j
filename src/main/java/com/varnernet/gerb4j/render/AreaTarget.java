@@ -1,9 +1,7 @@
 package com.varnernet.gerb4j.render;
 
 import com.varnernet.gerb4j.Aperture;
-import com.varnernet.gerb4j.ApertureTransform;
 import com.varnernet.gerb4j.ArcGeometry;
-import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.QuadrantMode;
 
@@ -48,11 +46,6 @@ public class AreaTarget extends AbstractGerberTarget {
      * The polarity that adds material (normally {@link Polarity#DARK}).
      */
     private final Polarity basePolarity;
-
-    /**
-     * Current aperture transform, or {@code null} for identity.
-     */
-    private AffineTransform currentTransform = null;
 
     /** The object attributes (%TO) in force for the shapes being composed. */
     private java.util.Map<String, List<String>> objectAttributes = java.util.Map.of();
@@ -116,19 +109,18 @@ public class AreaTarget extends AbstractGerberTarget {
     // ── Core composition ──────────────────────────────────────────────────────
 
     /**
-     * Applies the current aperture transform to {@code shape} and records it in the {@link
-     * PolarizedShape} list, from which the composite area is made when asked for.
+     * Records {@code shape} in the {@link PolarizedShape} list, from which the composite area is made
+     * when asked for.
      *
      * @param shape    the shape to compose
      * @param polarity the polarity of the shape
      */
     private void compose(final Shape shape, final Polarity polarity) {
-        Shape transformed =
-                (currentTransform != null) ? currentTransform.createTransformedShape(shape) : shape;
-        shapes.add(new PolarizedShape(transformed, polarity, objectAttributes));
+        shapes.add(new PolarizedShape(shape, polarity, objectAttributes));
     }
 
     // ── Flash operations (D03) ────────────────────────────────────────────────
+    // Each is drawn at the point its aperture is flashed, and transformed round that point.
     @Override
     public void drawCircle(
             final Point2D center, final double diameter, final double rotationDegrees, final Polarity polarity) {
@@ -141,7 +133,7 @@ public class AreaTarget extends AbstractGerberTarget {
                     AffineTransform.getRotateInstance(Math.toRadians(rotationDegrees), cx, cy)
                             .createTransformedShape(circle);
         }
-        compose(circle, polarity);
+        compose(getTransformationAbout(center).createTransformedShape(circle), polarity);
     }
 
     @Override
@@ -155,7 +147,7 @@ public class AreaTarget extends AbstractGerberTarget {
                     AffineTransform.getRotateInstance(Math.toRadians(rotationDegrees), cx, cy)
                             .createTransformedShape(rect);
         }
-        compose(rect, polarity);
+        compose(getTransformationAbout(center).createTransformedShape(rect), polarity);
     }
 
     @Override
@@ -172,7 +164,7 @@ public class AreaTarget extends AbstractGerberTarget {
                     AffineTransform.getRotateInstance(Math.toRadians(rotationDegrees), cx, cy)
                             .createTransformedShape(obround);
         }
-        compose(obround, polarity);
+        compose(getTransformationAbout(center).createTransformedShape(obround), polarity);
     }
 
     @Override
@@ -194,13 +186,13 @@ public class AreaTarget extends AbstractGerberTarget {
             }
         }
         path.closePath();
-        compose(path, polarity);
+        compose(getTransformationAbout(center).createTransformedShape(path), polarity);
     }
 
     // ── Linear draw hooks (called by AbstractGerberTarget.drawPath) ───────────
     @Override
     protected void renderPathStroked(final Path2D.Double path, final Aperture aperture, final Polarity polarity) {
-        float strokeWidth = (float) aperture.getStrokeWidth();
+        float strokeWidth = (float) getStrokeWidth(aperture);
         BasicStroke stroke =
                 new BasicStroke(
                         strokeWidth > 0 ? strokeWidth : 0.001f,
@@ -250,7 +242,7 @@ public class AreaTarget extends AbstractGerberTarget {
                         Math.toDegrees(-geom.startAngle),
                         Math.toDegrees(-geom.angularExtent),
                         Arc2D.OPEN);
-        float strokeWidth = (float) aperture.getStrokeWidth();
+        float strokeWidth = (float) getStrokeWidth(aperture);
         BasicStroke stroke =
                 new BasicStroke(
                         strokeWidth > 0 ? strokeWidth : 0.001f,
@@ -288,18 +280,6 @@ public class AreaTarget extends AbstractGerberTarget {
     @Override
     public void drawRegion(final Path2D.Double region, final Polarity polarity) {
         compose(region, polarity);
-    }
-
-    // ── Aperture transforms (LM/LR/LS) ───────────────────────────────────────
-    @Override
-    public void setTransformation(final Double rotationDegrees, final Double scaleFactor, final Mirror mirroring) {
-        ApertureTransform t = new ApertureTransform(mirroring, rotationDegrees, scaleFactor);
-        currentTransform = t.toAffineTransform();
-    }
-
-    @Override
-    public void clearTransformation() {
-        currentTransform = null;
     }
 
     // ── Private geometry helpers ──────────────────────────────────────────────

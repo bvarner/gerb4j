@@ -152,6 +152,20 @@ public final class TemplateAperture extends Aperture {
      */
     @Override
     public void render(final Point2D flashPoint, final GerberOutputTarget target, final Polarity polarity) {
+        renderFlash(flashPoint, target, polarity, ApertureTransform.IDENTITY);
+    }
+
+    /**
+     * Renders this macro aperture as {@link #render} does, mirrored, rotated and scaled round the
+     * flash point. The region it is drawn as has no aperture for a target to transform, so it is
+     * transformed here (the Gerber specification, 4.9.1).
+     */
+    @Override
+    public void renderFlash(
+            final Point2D flashPoint,
+            final GerberOutputTarget target,
+            final Polarity polarity,
+            final ApertureTransform transform) {
         if (resolvedPrimitives.isEmpty()) {
             target.drawCircle(flashPoint, EMPTY_APERTURE_RADIUS, 0.0, polarity);
             return;
@@ -163,6 +177,7 @@ public final class TemplateAperture extends Aperture {
         }
 
         Area result = collector.getArea();
+        result.transform(transform.toAffineTransformAbout(flashPoint));
         if (!result.isEmpty()) {
             target.drawRegion(new Path2D.Double(result), polarity);
         }

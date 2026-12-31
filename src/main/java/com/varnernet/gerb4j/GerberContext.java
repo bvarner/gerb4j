@@ -362,8 +362,8 @@ public final class GerberContext {
     }
 
     /**
-     * Leaves the current point undefined, as it is at the start of a file and after a block aperture
-     * definition (§4.11).
+     * Leaves the current point undefined, as it is at the start of a file, after a block aperture
+     * definition (§4.11) and after an SR statement (§4.12).
      */
     public void clearCurrentPoint() {
         this.currentPoint = null;

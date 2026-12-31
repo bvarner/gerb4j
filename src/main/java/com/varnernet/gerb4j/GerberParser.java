@@ -1398,8 +1398,7 @@ public class GerberParser extends BaseParser<Object> {
                     public boolean run(final Context context) {
                         GerberContext ctx = CURRENT_PARSING_CONTEXT.get();
                         if (ctx != null) {
-                            // SR blocks do NOT save/restore graphics state per the Gerber spec.
-                            // Only push an operation scope to collect the block's operations.
+                            // An SR statement collects its operations in a block of their own (§4.12)
                             ctx.pushOperationScope();
                         }
                         return true;
@@ -1422,6 +1421,8 @@ public class GerberParser extends BaseParser<Object> {
                                 block.addOperation(op);
                             }
                             ctx.recordBlockOperation(block);
+                            // The current point is undefined after an SR statement (§4.12)
+                            ctx.clearCurrentPoint();
                         }
                         return true;
                     }

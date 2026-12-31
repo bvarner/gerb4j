@@ -35,18 +35,22 @@ public class GerberRenderingIntegrationTest extends GerberParserTestBase {
         int count = 0;
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                int rgb = image.getRGB(x, y);
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
-                // Use permissive threshold (<250) so that sub-pixel anti-aliased
-                // shapes (which produce grey pixels at luminance ~200-230) are
-                // still counted as "drawn".  Background white pixels have
-                // luminance 255 and are never counted.
-                if ((int) (0.299 * r + 0.587 * g + 0.114 * b) < 250) count++;
+                if (isDrawn(image, x, y)) count++;
             }
         }
         return count;
+    }
+
+    private static boolean isDrawn(BufferedImage image, int x, int y) {
+        int rgb = image.getRGB(x, y);
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        // Use permissive threshold (<250) so that sub-pixel anti-aliased
+        // shapes (which produce grey pixels at luminance ~200-230) are
+        // still counted as "drawn".  Background white pixels have
+        // luminance 255 and are never counted.
+        return (int) (0.299 * r + 0.587 * g + 0.114 * b) < 250;
     }
 
     // ===== Single Aperture Tests =====
@@ -422,25 +426,19 @@ public class GerberRenderingIntegrationTest extends GerberParserTestBase {
         assertTrue("Should render at scale 2", countBlackPixels(image2) > 0);
     }
 
-    // ===== AB Block Pen Position Restoration (§4.11) =====
+    // ===== AB Block Flash Leaves the Pen at the Flash Point (§4.8.4, §4.11.1) =====
 
     /**
-     * After flashing an AB block, the current point must remain at the flash position — not at an
-     * interior coordinate visited by the block's contents.
-     *
-     * <p>This test defines an AB block whose operations move/draw to a distant interior point, then
-     * flashes the block and draws a line from the flash point. If the pen position is incorrectly
-     * left at the block's interior coordinate, the line will start from the wrong location.
+     * Flashing a block moves the current point to the flash point, as any flash does (the Gerber
+     * specification, 4.11.1: "Flashing a block aperture updates the current point but otherwise
+     * leaves the graphics state unmodified, as with any other apertures"; 4.8.4: "After the flash
+     * operation the current point is set to (X, Y)"). The draw after it starts there, not at a point
+     * the block's own contents went to.
      */
     @Test
-    public void testRender_ABBlockFlashRestoresPenPosition() {
-        // AB block D20: moves to (0,10) and draws to (0,0) — internal coords
-        // Flash D20 at (5,5), then draw a line to (10,5) with aperture D10.
-        // The line MUST start at (5,5), not (5+0, 5+0) = the block's (0,0)
-        // (which after translation would be (5,5) anyway) or (5+0, 5+10) = (5,15).
-        //
-        // To make the distinction observable, we use an AB block that moves/draws
-        // to an offset point and verify the subsequent line starts at the flash point.
+    public void testRender_ABBlockFlashLeavesPenAtTheFlashPoint() {
+        // Block D20 draws (0,0) to (0,5) to (5,5); flashed at (2,2) it draws (2,2) to (2,7) to (7,7).
+        // The draw to (10,2) after it runs along y = 2 from the flash point, not from (7,7).
         String gerberContent =
                 """
                         %FSLAX26Y26*%
@@ -459,18 +457,9 @@ public class GerberRenderingIntegrationTest extends GerberParserTestBase {
                         M02*
                         """;
 
-        GerberContext context = parseGerber(gerberContent);
-        BufferedImage image = renderToImage(context, 200, 200);
+        BufferedImage image = renderToImage(parseGerber(gerberContent), 200, 200);
 
-        // The AB block flash at (2,2) draws internal geometry.
-        // The subsequent D01 to (10,2) should start from (2,2) — a horizontal line at y≈2mm.
-        // At scale 10, y=2mm → pixel row 20, and we check for non-white pixels between
-        // x=20 (2mm) and x=100 (10mm).
-        int linePixels = 0;
-        int y = 200 - 20; // Gerber Y=2mm → screen Y (after Y-flip, depends on scale)
-        // Since no Y-flip transform is set (no bounds), just scan for the pattern:
-        // The line should produce a connected run of dark pixels.
-        int totalBlack = countBlackPixels(image);
-        assertTrue("AB block flash + subsequent line should produce visible pixels", totalBlack > 0);
+        // 10 pixels to the mm and Y not flipped: (6, 2) is pixel (60, 20)
+        assertTrue("The draw from the flash point passes (6, 2)", isDrawn(image, 60, 20));
     }
 }

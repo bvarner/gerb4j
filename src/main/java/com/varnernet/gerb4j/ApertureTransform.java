@@ -9,8 +9,7 @@ import java.awt.geom.Point2D;
  *
  * <p>Replaces the three scattered {@code Mirror mirroring}, {@code Double rotation}, {@code Double
  * scaling} fields that previously appeared independently in {@link
- * com.varnernet.gerb4j.render.DrawingOperation}, {@link com.varnernet.gerb4j.render.RegionPath},
- * and {@link GraphicsState}.
+ * com.varnernet.gerb4j.render.DrawingOperation} and {@link com.varnernet.gerb4j.render.RegionPath}.
  *
  * @param mirroring the mirroring
  * @param rotation  degrees, CCW positive (Gerber convention)

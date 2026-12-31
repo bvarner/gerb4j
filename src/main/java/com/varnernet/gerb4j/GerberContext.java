@@ -1247,7 +1247,7 @@ public final class GerberContext {
                             lastApertureId = null;
                             pathOp = null;
 
-                            aperture.renderFlash(point, target, op.getPolarity(), op.getApertureTransform());
+                            target.drawFlash(aperture, point, op.getApertureTransform(), op.getPolarity());
                             renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
                             break;
 

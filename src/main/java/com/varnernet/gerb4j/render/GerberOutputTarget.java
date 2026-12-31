@@ -1,6 +1,7 @@
 package com.varnernet.gerb4j.render;
 
 import com.varnernet.gerb4j.Aperture;
+import com.varnernet.gerb4j.ApertureTransform;
 import com.varnernet.gerb4j.Mirror;
 import com.varnernet.gerb4j.Polarity;
 import com.varnernet.gerb4j.QuadrantMode;
@@ -71,6 +72,25 @@ public interface GerberOutputTarget {
      */
     void drawPolygon(
             Point2D center, int numVertices, double diameter, double rotationDegrees, Polarity polarity);
+
+    /**
+     * Told each flash with what was flashed, so a target can tell which aperture it was, not only the
+     * shapes that aperture draws.
+     *
+     * <p>Draws the aperture as the shapes it is made of, unless a target says otherwise.
+     *
+     * @param aperture  the aperture flashed
+     * @param point     where it is flashed
+     * @param transform the aperture transform recorded with the flash
+     * @param polarity  the polarity
+     */
+    default void drawFlash(
+            final Aperture aperture,
+            final Point2D point,
+            final ApertureTransform transform,
+            final Polarity polarity) {
+        aperture.renderFlash(point, this, polarity, transform);
+    }
 
     /**
      * Draw a path/line using an aperture as the stroke.

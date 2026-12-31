@@ -3,6 +3,8 @@ package com.varnernet.gerb4j;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests for deprecated Gerber commands (§8) that must be accepted for backward compatibility with
@@ -287,5 +289,54 @@ public class DeprecatedCommandsTest extends GerberParserTestBase {
                         .replaceAll("\\s+", "");
 
         parseGerber(input);
+    }
+
+    // ── Legacy heads: low resolution (§8.2.1.3), the unit said twice ──────────
+
+    @Test
+    public void aLowResolutionFileIsReadAsEagleWritesIt() {
+        String input =
+                """
+                        G04 EAGLE Gerber RS-274X export*
+                        G75*
+                        %MOIN*%
+                        %FSLAX24Y24*%
+                        %ADD10C,0.0100*%
+                        D10*
+                        X10000Y5000D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
+
+        GerberContext ctx = parseGerber(input);
+        assertEquals(Mode.IN, ctx.getUnit());
+        assertEquals(1.0, ctx.getCurrentPoint().getX(), 0);
+        assertEquals(0.5, ctx.getCurrentPoint().getY(), 0);
+    }
+
+    @Test
+    public void theUnitSaidTwiceTheSameWayIsRead() {
+        String input =
+                """
+                        G70*
+                        %MOIN*%
+                        %FSLAX35Y35*%
+                        %ADD10C,0.0100*%
+                        D10*
+                        X100000Y0D03*
+                        M02*
+                        """
+                        .replaceAll("\\s+", "");
+
+        assertEquals(Mode.IN, parseGerber(input).getUnit());
+    }
+
+    @Test
+    public void aUnitSaidTwoWaysIsSaidWithItsLineAndWhy() {
+        String input = "%FSLAX26Y26*%\nG70*\n%MOMM*%\n%ADD10C,0.5*%\nD10*\nX0Y0D03*\nM02*\n";
+
+        GerberParseException said = assertThrows(GerberParseException.class, () -> GerberParser.parseString(input));
+        assertTrue(said.getMessage(), said.getMessage().contains("line 3: %MOMM*%"));
+        assertTrue(said.getMessage(), said.getCause() instanceof IllegalStateException);
     }
 }

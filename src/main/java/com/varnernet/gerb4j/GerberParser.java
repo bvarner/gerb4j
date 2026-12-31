@@ -8,6 +8,7 @@ import org.parboiled.Context;
 import org.parboiled.Parboiled;
 import org.parboiled.Rule;
 import org.parboiled.annotations.BuildParseTree;
+import org.parboiled.errors.ParserRuntimeException;
 import org.parboiled.parserunners.ReportingParseRunner;
 import org.parboiled.support.ParsingResult;
 import org.parboiled.support.Var;
@@ -70,16 +71,28 @@ public class GerberParser extends BaseParser<Object> {
 
         final GerberParser parser = Parboiled.createParser(GerberParser.class);
         try {
-            final ParsingResult<?> result = new ReportingParseRunner<>(parser.Start()).run(stripped.toString());
-            if (result.matched) {
-                return (GerberContext) result.resultValue;
+            int at;
+            Throwable refused = null;
+            try {
+                final ParsingResult<?> result = new ReportingParseRunner<>(parser.Start()).run(stripped.toString());
+                if (result.matched) {
+                    return (GerberContext) result.resultValue;
+                }
+                at = result.parseErrors.isEmpty() ? 0
+                        : Math.min(result.parseErrors.get(0).getStartIndex(), stripped.length());
+            } catch (final ParserRuntimeException failed) {
+                // ── A STATEMENT THAT READ BUT COULD NOT BE TAKEN: WHAT REFUSED IT, AND WHERE ──
+                // parboiled says where reading was when the action ran, as "pos" on its one line (the whitespace is
+                // out): just past what the action matched, so the statement is the one ending there.
+                refused = failed.getCause() == null ? failed : failed.getCause();
+                final java.util.regex.Matcher pos = java.util.regex.Pattern.compile("pos (\\d+)")
+                        .matcher(String.valueOf(failed.getMessage()));
+                at = pos.find() ? Math.max(0, Math.min(Integer.parseInt(pos.group(1)) - 2, stripped.length())) : 0;
             }
 
             // ── WHERE READING STOPPED: THE STATEMENT THERE, AND ITS LINE ────────────────────
             // Inside an extended command (an odd number of % before it) the statement is the whole %...*%;
             // otherwise it runs from the end of the statement before to its own *.
-            final int at = result.parseErrors.isEmpty() ? 0
-                    : Math.min(result.parseErrors.get(0).getStartIndex(), stripped.length());
             final boolean extended = stripped.substring(0, at).chars().filter(c -> c == '%').count() % 2 == 1;
             int start = extended ? stripped.lastIndexOf("%", Math.max(at - 1, 0)) : stripped.lastIndexOf("*", at - 1) + 1;
             if (!extended && start < stripped.length() && stripped.charAt(start) == '%') {
@@ -87,10 +100,12 @@ public class GerberParser extends BaseParser<Object> {
             }
             final int ends = extended ? stripped.indexOf("*%", at) : stripped.indexOf("*", at);
             final int end = ends < 0 ? stripped.length() : ends + (extended ? 2 : 1);
-            throw new GerberParseException(start >= stripped.length()
+            final String where = start >= stripped.length()
                     ? "The Gerber cannot be read to its end: it stops on line " + lineOf[start]
                     + " in the middle of a statement"
-                    : "The Gerber cannot be read past line " + lineOf[start] + ": " + stripped.substring(start, end));
+                    : "The Gerber cannot be read past line " + lineOf[start] + ": " + stripped.substring(start, end);
+            throw refused == null ? new GerberParseException(where)
+                    : new GerberParseException(where + " (" + refused.getMessage() + ")", refused);
         } finally {
             CURRENT_PARSING_CONTEXT.remove();
         }
@@ -220,8 +235,15 @@ public class GerberParser extends BaseParser<Object> {
                 push(gerber.get()));
     }
 
+    /**
+     * The digits of a coordinate format: 1 to 6 integer digits, then the decimal digits. Six decimals is the current
+     * format; fewer is low resolution, deprecated since revision 2015.06 (§8.2.1.3) and read, as a reader may (§2.12),
+     * because legacy files hold it: {@code %FSLAX24Y24*%} is common in older Eagle output.
+     *
+     * @return the parsing rule
+     */
     Rule CoordinateDigits() {
-        return Sequence(Sequence(CharRange('1', '6'), CharRange('5', '6')), push(match()));
+        return Sequence(Sequence(CharRange('1', '6'), CharRange('1', '6')), push(match()));
     }
 
     /**

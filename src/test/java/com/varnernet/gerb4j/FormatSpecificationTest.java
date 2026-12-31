@@ -42,7 +42,14 @@ public class FormatSpecificationTest {
 
     @Test(expected = IllegalArgumentException.class)
     public void testInvalidYFormat() {
-        FormatSpecification spec = new FormatSpecification("36", "42");
+        FormatSpecification spec = new FormatSpecification("36", "47");
+    }
+
+    @Test
+    public void aLowResolutionFormatIsReadAsLegacyFilesWriteIt() {
+        FormatSpecification spec = new FormatSpecification("24", "24");
+        assertEquals(1.2345, spec.getX("12345"), 0);
+        assertEquals(0.05, spec.getY("500"), 0);
     }
 
     @Test

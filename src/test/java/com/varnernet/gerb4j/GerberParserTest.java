@@ -4,7 +4,6 @@ import org.junit.Test;
 import org.parboiled.Parboiled;
 import org.parboiled.Rule;
 import org.parboiled.parserunners.ReportingParseRunner;
-import org.parboiled.support.ParseTreeUtils;
 import org.parboiled.support.ParsingResult;
 import org.parboiled.support.Var;
 
@@ -12,7 +11,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.logging.Logger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -22,7 +20,6 @@ import static org.junit.Assert.assertTrue;
  */
 public class GerberParserTest {
 
-    private static final Logger LOG = Logger.getLogger(GerberParserTest.class.getName());
 
     private String loadfile(final String name) {
         try (InputStream in = getClass().getResourceAsStream(name);
@@ -41,8 +38,6 @@ public class GerberParserTest {
 
     private GerberContext parseAs(final String input, final Rule baseRule) {
         ParsingResult<GerberContext> result = new ReportingParseRunner(baseRule).run(input);
-        String parseTreePrintout = ParseTreeUtils.printNodeTree(result);
-        LOG.fine(parseTreePrintout);
         assertTrue(result.matched);
         return result.resultValue;
     }

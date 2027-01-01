@@ -58,4 +58,14 @@ public class FormatSpecificationTest {
         assertEquals(0000.000123, spec.getX("123"), 0);
         assertEquals(0000000.00123, spec.getY("123"), 0);
     }
+
+    /** A coordinate with a sign, and one with every leading zero left out, is read as its digits say. */
+    @Test
+    public void aCoordinateIsReadWithItsSignAndWithItsLeadingZerosLeftOut() {
+        FormatSpecification spec = new FormatSpecification("46", "46");
+        assertEquals(-0.000001, spec.getX("-1"), 0);
+        assertEquals(1.5, spec.getX("+1500000"), 0);
+        assertEquals(-1234.567891, spec.getY("-1234567891"), 0);
+        assertEquals(0.0, spec.getY("0"), 0);
+    }
 }

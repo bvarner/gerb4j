@@ -7,7 +7,6 @@ import org.parboiled.BaseParser;
 import org.parboiled.Context;
 import org.parboiled.Parboiled;
 import org.parboiled.Rule;
-import org.parboiled.annotations.BuildParseTree;
 import org.parboiled.errors.ParserRuntimeException;
 import org.parboiled.parserunners.ReportingParseRunner;
 import org.parboiled.support.ParsingResult;
@@ -28,8 +27,10 @@ import java.util.Map;
  * <p>For the major sequence rules (Start() and Block()) any sub-rules expect the GerberContext to
  * be at the top of the value stack at method entry, and ensure that the top of the value stack is
  * the GerberContext upon exit.
+ *
+ * <p>No parse tree is built: what is read is the {@link GerberContext} the rules leave on the value stack, and nothing
+ * reads a tree, which cost a node for every rule matched.
  */
-@BuildParseTree
 public class GerberParser extends BaseParser<Object> {
 
     /**

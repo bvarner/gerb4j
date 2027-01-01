@@ -113,7 +113,8 @@ public class FormatSpecification {
         boolean positive = val.startsWith("+");
         String digits = (negative || positive) ? val.substring(1) : val;
 
-        String padded = String.format("%" + (leading + trailing) + "s", digits).replace(' ', '0');
+        // Its leading zeros put back, to as many digits as the format has.
+        String padded = "0".repeat(leading + trailing - digits.length()) + digits;
         String formatted = padded.substring(0, leading) + "." + padded.substring(leading);
         return negative ? "-" + formatted : formatted;
     }

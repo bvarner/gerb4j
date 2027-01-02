@@ -28,6 +28,17 @@ public interface GerberOutputTarget {
     }
 
     /**
+     * Told the aperture attributes (%TA) of what is drawn next, before each is drawn: those attached to
+     * the aperture it is drawn with, or for a region those in force when it began.
+     *
+     * <p>Does nothing unless a target keeps them.
+     *
+     * @param attributes the attributes, empty where there are none
+     */
+    default void setApertureAttributes(final java.util.Map<String, java.util.List<String>> attributes) {
+    }
+
+    /**
      * Draw a circular aperture.
      *
      * @param center          the center point

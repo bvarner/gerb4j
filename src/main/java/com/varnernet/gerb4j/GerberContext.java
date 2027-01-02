@@ -88,6 +88,9 @@ public final class GerberContext {
     private Double regionRotation;
     private Double regionScaling;
 
+    /** The aperture attributes (%TA) in force at the G36 of the region being built. */
+    private Map<String, List<String>> regionApertureAttributes;
+
     /**
      * Operation scope stack. While parsing an AB or SR block, a new scope is pushed here; all
      * recorded operations go to the top scope rather than {@link #topLevelOperations}. When the block
@@ -470,17 +473,17 @@ public final class GerberContext {
     }
 
     /**
-     * Take a snapshot of the current aperture attributes. Returns a deep copy so that subsequent
-     * TA/TD commands don't affect it.
+     * Take a snapshot of the current aperture attributes, for an aperture being defined or a region
+     * beginning now. Subsequent TA/TD commands don't affect it.
      *
-     * @return a deep copy of the aperture attributes
+     * @return a deep, unmodifiable copy of the aperture attributes
      */
     public Map<String, List<String>> snapshotApertureAttributes() {
         Map<String, List<String>> snapshot = new HashMap<>();
         for (Map.Entry<String, List<String>> e : apertureAttributes.entrySet()) {
-            snapshot.put(e.getKey(), new ArrayList<>(e.getValue()));
+            snapshot.put(e.getKey(), List.copyOf(e.getValue()));
         }
-        return snapshot;
+        return Map.copyOf(snapshot);
     }
 
     /**
@@ -651,6 +654,7 @@ public final class GerberContext {
         regionMirroring = this.mirroring;
         regionRotation = this.rotation;
         regionScaling = this.scaling;
+        regionApertureAttributes = snapshotApertureAttributes();
     }
 
     /**
@@ -728,7 +732,8 @@ public final class GerberContext {
                             currentRegion,
                             regionPolarity,
                             new ApertureTransform(regionMirroring, regionRotation, regionScaling),
-                            snapshotObjectAttributes());
+                            snapshotObjectAttributes(),
+                            regionApertureAttributes);
             regions.add(region);
             currentOperationScope().add(region);
             currentRegion = null;
@@ -1162,6 +1167,7 @@ public final class GerberContext {
 
                     target.setTransformation(
                             region.getRotation(), region.getScaling(), region.getMirroring());
+                    target.setApertureAttributes(region.getApertureAttributes());
                     target.drawRegion(region.getPath(), region.getPolarity());
                 }
                 case BlockOperation ignored -> throw new IllegalStateException(
@@ -1212,7 +1218,10 @@ public final class GerberContext {
                             lastApertureId = null;
                             pathOp = null;
 
+                            target.setApertureAttributes(aperture.getAttributes());
                             target.drawFlash(aperture, point, op.getApertureTransform(), op.getPolarity());
+                            // A block flashed tells the target the attributes of what it holds
+                            target.setObjectAttributes(inForce);
                             renderCurrentPt = new Point2D.Double(point.getX(), point.getY());
                             break;
 
@@ -1223,6 +1232,7 @@ public final class GerberContext {
                                 lastApertureId = null;
                                 pathOp = null;
 
+                                target.setApertureAttributes(aperture.getAttributes());
                                 target.drawArc(
                                         new Point2D.Double(renderCurrentPt.getX(), renderCurrentPt.getY()),
                                         point,
@@ -1277,6 +1287,7 @@ public final class GerberContext {
         if (drawsSomething && apertureId != null) {
             Aperture aperture = getAperture(apertureId);
             if (aperture != null) {
+                target.setApertureAttributes(aperture.getAttributes());
                 target.drawPath(path, aperture, polarityParam);
             }
         }
@@ -1344,8 +1355,8 @@ public final class GerberContext {
                     combined.translate(baseDx, baseDy);
                     combined.concatenate(blockTransform);
                     Path2D.Double transformedPath = new Path2D.Double(rp.getPath(), combined);
-                    result.add(new RegionPath(
-                            transformedPath, rp.getPolarity(), rp.getApertureTransform(), rp.getObjectAttributes()));
+                    result.add(new RegionPath(transformedPath, rp.getPolarity(), rp.getApertureTransform(),
+                            rp.getObjectAttributes(), rp.getApertureAttributes()));
                 }
                 case BlockOperation block -> {
                     int rX = block.getRepeatX() != null ? block.getRepeatX() : 1;

@@ -24,6 +24,9 @@ public final class RegionPath implements GerberOperation {
     /** The object attributes (%TO) in force when this region was recorded; empty where none were. */
     private final Map<String, List<String>> objectAttributes;
 
+    /** The aperture attributes (%TA) in force when this region began; empty where none were. */
+    private final Map<String, List<String>> apertureAttributes;
+
     /**
      * Constructs a RegionPath with separate transform components.
      *
@@ -62,7 +65,27 @@ public final class RegionPath implements GerberOperation {
             final Polarity polarity,
             final ApertureTransform transform,
             final Map<String, List<String>> objectAttributes) {
+        this(path, polarity, transform, objectAttributes, Map.of());
+    }
+
+    /**
+     * Constructs a region path carrying the object attributes in force when it was recorded and the
+     * aperture attributes in force when it began.
+     *
+     * @param path               the path
+     * @param polarity           the polarity
+     * @param transform          the aperture transform
+     * @param objectAttributes   the object attributes (%TO) in force
+     * @param apertureAttributes the aperture attributes (%TA) in force at its G36
+     */
+    public RegionPath(
+            final Path2D.Double path,
+            final Polarity polarity,
+            final ApertureTransform transform,
+            final Map<String, List<String>> objectAttributes,
+            final Map<String, List<String>> apertureAttributes) {
         this.objectAttributes = Map.copyOf(objectAttributes);
+        this.apertureAttributes = Map.copyOf(apertureAttributes);
         this.path = path;
         this.polarity = polarity;
         this.transform = transform != null ? transform : ApertureTransform.IDENTITY;
@@ -104,6 +127,16 @@ public final class RegionPath implements GerberOperation {
      */
     public Map<String, List<String>> getObjectAttributes() {
         return objectAttributes;
+    }
+
+    /**
+     * The aperture attributes (%TA) in force when this region began, such as {@code .AperFunction}.
+     * A region has no aperture: it takes those in force at its G36.
+     *
+     * @return an unmodifiable map, empty where none were in force
+     */
+    public Map<String, List<String>> getApertureAttributes() {
+        return apertureAttributes;
     }
 
     // ── Legacy accessors ──────────────────────────────────────────────────────

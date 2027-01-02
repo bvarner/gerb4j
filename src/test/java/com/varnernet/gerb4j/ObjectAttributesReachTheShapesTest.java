@@ -62,6 +62,25 @@ public class ObjectAttributesReachTheShapesTest {
     }
 
     @Test
+    public void whatIsDrawnAfterABlockIsFlashedCarriesItsOwnAttributes() {
+        final GerberContext context = GerberParser.parseString(String.join("\n",
+                "%FSLAX46Y46*%", "%MOMM*%", "%ADD10C,1.000000*%",
+                "%ABD20*%", "%TO.N,INNER*%", "D10*", "X0Y0D03*", "%TD*%", "%AB*%",
+                "%TO.N,OUTER*%",
+                "D10*", "X5000000Y0D03*",
+                "D20*", "X10000000Y0D03*",
+                "D10*", "X15000000Y0D03*",
+                "M02*", ""));
+
+        final List<PolarizedShape> shapes = context.toPolarizedShapes();
+
+        assertEquals(3, shapes.size());
+        assertEquals(Map.of(".N", List.of("OUTER")), shapes.get(0).objectAttributes());
+        assertEquals("what the block holds", Map.of(".N", List.of("INNER")), shapes.get(1).objectAttributes());
+        assertEquals("the flash after the block", Map.of(".N", List.of("OUTER")), shapes.get(2).objectAttributes());
+    }
+
+    @Test
     public void everyRepeatOfABlockCarriesTheAttributesOfWhatWasRepeated() {
         final GerberContext context = GerberParser.parseString(String.join("\n",
                 "%FSLAX46Y46*%", "%MOMM*%", "%ADD10C,1.000000*%", "%LPD*%",

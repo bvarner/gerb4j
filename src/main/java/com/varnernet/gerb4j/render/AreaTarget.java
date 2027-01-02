@@ -55,6 +55,14 @@ public class AreaTarget extends AbstractGerberTarget {
         this.objectAttributes = attributes;
     }
 
+    /** The aperture attributes (%TA) of what is being drawn. */
+    private java.util.Map<String, List<String>> apertureAttributes = java.util.Map.of();
+
+    @Override
+    public void setApertureAttributes(final java.util.Map<String, List<String>> attributes) {
+        this.apertureAttributes = attributes;
+    }
+
     // ── Constructors ──────────────────────────────────────────────────────────
 
     /**
@@ -116,7 +124,7 @@ public class AreaTarget extends AbstractGerberTarget {
      * @param polarity the polarity of the shape
      */
     private void compose(final Shape shape, final Polarity polarity) {
-        shapes.add(new PolarizedShape(shape, polarity, objectAttributes));
+        shapes.add(new PolarizedShape(shape, polarity, objectAttributes, apertureAttributes));
     }
 
     // ── Flash operations (D03) ────────────────────────────────────────────────
